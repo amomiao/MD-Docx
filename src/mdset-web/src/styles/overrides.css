@@ -1651,3 +1651,12 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* 受控目录锚块在 WYSIWYG 下的极简非侵入式边界提示 */
+.mdset-prosemirror .mdset-toc-marker {
+  height: 0;
+  border-top: 1px dashed rgba(15, 108, 189, 0.25);
+  margin: 4px 0;
+  pointer-events: none;
+  user-select: none;
+}

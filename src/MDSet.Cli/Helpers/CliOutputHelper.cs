@@ -35,7 +35,9 @@ public static class CliOutputHelper {
         bool pretty,
         bool pathOnly = false,
         string? pathOnlyValue = null,
-        int exitCode = ExitOk) {
+        int exitCode = ExitOk,
+        string? resolvedSource = null,
+        string? warning = null) {
         if (pathOnly && !string.IsNullOrEmpty(pathOnlyValue)) {
             Console.Out.WriteLine(pathOnlyValue);
             return exitCode;
@@ -46,7 +48,9 @@ public static class CliOutputHelper {
             : new {
                 title = ws.Manifest.Title,
                 rootDir = ws.RootDir,
-                mdsetPath = ws.MdsetPath
+                mdsetPath = ws.MdsetPath,
+                resolvedSource,
+                warning
             };
 
         object envelope = new {

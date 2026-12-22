@@ -222,6 +222,45 @@ public sealed class CoreEngineTests : IDisposable {
     }
 
     [Fact]
+    public void Archive_CleanupTempPreviewDir_BlocksBaseDirAndSiblingPrefix() {
+        string baseDir = Path.Combine(_tempRoot, "PreviewBase");
+        string siblingDir = Path.Combine(_tempRoot, "PreviewBase_Sibling");
+        string childDir = Path.Combine(baseDir, "session01");
+        Directory.CreateDirectory(childDir);
+        Directory.CreateDirectory(siblingDir);
+
+        // 禁止删除预览基目录自身
+        ArchiveController.CleanupTempPreviewDir(baseDir, baseDir);
+        Assert.True(Directory.Exists(baseDir));
+
+        // 禁止删除同前缀兄弟目录
+        ArchiveController.CleanupTempPreviewDir(siblingDir, baseDir);
+        Assert.True(Directory.Exists(siblingDir));
+
+        // 正常子目录允许删除
+        ArchiveController.CleanupTempPreviewDir(childDir, baseDir);
+        Assert.False(Directory.Exists(childDir));
+    }
+
+    [Fact]
+    public void Archive_RestoreWithoutMdsetManifest_RollsBackCreatedDirectory() {
+        string badZip = Path.Combine(_tempRoot, "no_manifest.mdset.zip");
+        using (FileStream fs = File.Create(badZip))
+        using (ZipArchive zip = new(fs, ZipArchiveMode.Create)) {
+            ZipArchiveEntry e = zip.CreateEntry("pages/orphan.md");
+            using StreamWriter sw = new(e.Open());
+            sw.Write("# orphan");
+        }
+
+        string restoreParent = Path.Combine(_tempRoot, "RollbackParent");
+        Assert.Throws<InvalidDataException>(() =>
+            ArchiveController.RestoreArchive(badZip, restoreParent, password: null, createSubDirectory: true));
+
+        string expectedCreatedDir = Path.Combine(restoreParent, "no_manifest");
+        Assert.False(Directory.Exists(expectedCreatedDir));
+    }
+
+    [Fact]
     public void QuickNote_SupportsAppendDaily_NewDraft_AndDefaultVaultFallback() {
         string wsDir = Path.Combine(_tempRoot, "QuickNoteWs");
         WorkspaceOpenResult ws = WorkspaceController.CreateWorkspace(wsDir, "主工作区");

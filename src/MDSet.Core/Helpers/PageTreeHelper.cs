@@ -507,6 +507,182 @@ public static partial class PageTreeHelper {
         return result;
     }
 
+    /// <summary> 将外部目录中的 Markdown 文件保结构批量导入工作区 pages/&lt;subdir&gt;/ 并注册至 *.mdset（严禁触碰 .git，可选按子目录自动嵌套建树） </summary>
+    public static PageAdoptResult ImportDirectory(
+        WorkspaceOpenResult ws,
+        string sourceDir,
+        string? parentTarget = null,
+        string? targetSubdir = null,
+        bool nestedFolders = false) {
+        if (string.IsNullOrWhiteSpace(sourceDir)) {
+            throw new ArgumentException("导入源目录不能为空。", nameof(sourceDir));
+        }
+
+        string fullSource = Path.GetFullPath(sourceDir.Trim());
+        if (!Directory.Exists(fullSource)) {
+            throw new DirectoryNotFoundException($"导入源目录不存在: {fullSource}");
+        }
+
+        List<PageNode> rootTargetList = ws.Manifest.Pages;
+        string? rootParentId = null;
+        if (!string.IsNullOrWhiteSpace(parentTarget)) {
+            PageLocationResult? parentLoc = FindNode(ws.Manifest.Pages, parentTarget);
+            if (parentLoc == null) {
+                throw new KeyNotFoundException($"未找到目标父页面: {parentTarget}");
+            }
+
+            parentLoc.Node.Children ??= new List<PageNode>();
+            rootTargetList = parentLoc.Node.Children;
+            rootParentId = parentLoc.Node.Id;
+        }
+
+        string baseSubdirName = string.IsNullOrWhiteSpace(targetSubdir)
+            ? PathGuardHelper.BuildSafeSlug(Path.GetFileName(fullSource.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), "imported")
+            : PathGuardHelper.NormalizeRelativePath(targetSubdir);
+        string destBaseRel = baseSubdirName.StartsWith("pages/", StringComparison.OrdinalIgnoreCase)
+            ? baseSubdirName
+            : $"pages/{baseSubdirName}";
+
+        HashSet<string> existingPaths = CollectAllPaths(ws.Manifest.Pages);
+        HashSet<string> existingIds = CollectAllIds(ws.Manifest.Pages);
+        Dictionary<string, PageNode> folderNodeMap = new(StringComparer.OrdinalIgnoreCase);
+        PageAdoptResult result = new();
+        string tocPath = ws.Manifest.Pages.Count > 0 ? ws.Manifest.Pages[0].Path : "pages/intro.md";
+
+        string[] mdFiles = Directory.GetFiles(fullSource, "*.md", SearchOption.AllDirectories);
+        Array.Sort(mdFiles, StringComparer.OrdinalIgnoreCase);
+
+        for (int i = 0; i < mdFiles.Length; i++) {
+            string srcFile = mdFiles[i];
+            string relFromSrc = Path.GetRelativePath(fullSource, srcFile).Replace('\\', '/');
+            if (IsSkippedImportPath(relFromSrc)) {
+                result.SkippedPaths.Add(relFromSrc);
+                continue;
+            }
+
+            string destRel = PathGuardHelper.NormalizeRelativePath($"{destBaseRel}/{relFromSrc}");
+            if (existingPaths.Contains(destRel)) {
+                result.SkippedPaths.Add(destRel);
+                continue;
+            }
+
+            List<PageNode> targetList = rootTargetList;
+            string? effectiveParentId = rootParentId;
+
+            if (nestedFolders) {
+                string subFolderRel = GetSlashDirectory(relFromSrc);
+                if (!string.IsNullOrEmpty(subFolderRel)) {
+                    PageNode folderNode = EnsureNestedFolderNodes(
+                        ws,
+                        subFolderRel,
+                        destBaseRel,
+                        rootTargetList,
+                        folderNodeMap,
+                        existingPaths,
+                        existingIds);
+                    folderNode.Children ??= new List<PageNode>();
+                    targetList = folderNode.Children;
+                    effectiveParentId = folderNode.Id;
+                }
+            }
+
+            string content = File.ReadAllText(srcFile, Encoding.UTF8);
+            WorkspaceController.SavePage(ws.RootDir, destRel, content);
+            string fullDest = PathGuardHelper.ResolveSafePath(ws.RootDir, destRel);
+
+            string title = ExtractTitleFromMarkdown(content, Path.GetFileNameWithoutExtension(srcFile));
+            string id = AllocateUniquePageId(existingIds);
+
+            PageNode node = new() {
+                Id = id,
+                Title = title,
+                Path = destRel,
+                Status = "ok"
+            };
+
+            targetList.Add(node);
+            existingPaths.Add(destRel);
+            existingIds.Add(id);
+
+            result.AdoptedPages.Add(new PageCreateResult {
+                PageId = id,
+                Title = title,
+                RelativePath = destRel,
+                AbsolutePath = fullDest,
+                ParentId = effectiveParentId,
+                Index = targetList.Count - 1,
+                LinkFromToc = ComputeRelativeLink(tocPath, destRel),
+                AssetsRelPrefix = ComputeAssetsRelPrefix(destRel, ws.Manifest.AssetsDir),
+                CreatedNewFile = true
+            });
+        }
+
+        if (result.AdoptedPages.Count > 0) {
+            WorkspaceController.SaveManifest(ws.MdsetPath, ws.Manifest);
+        }
+
+        return result;
+    }
+
+    private static PageNode EnsureNestedFolderNodes(
+        WorkspaceOpenResult ws,
+        string subFolderRel,
+        string destBaseRel,
+        List<PageNode> rootTargetList,
+        Dictionary<string, PageNode> folderNodeMap,
+        HashSet<string> existingPaths,
+        HashSet<string> existingIds) {
+        string[] segments = subFolderRel.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        List<PageNode> currentList = rootTargetList;
+        string accumKey = string.Empty;
+        PageNode? currentFolder = null;
+
+        for (int s = 0; s < segments.Length; s++) {
+            string seg = segments[s];
+            accumKey = string.IsNullOrEmpty(accumKey) ? seg : $"{accumKey}/{seg}";
+
+            if (!folderNodeMap.TryGetValue(accumKey, out PageNode? found)) {
+                string folderIndexRel = PathGuardHelper.NormalizeRelativePath($"{destBaseRel}/{accumKey}/_index.md");
+                if (!existingPaths.Contains(folderIndexRel)) {
+                    WorkspaceController.SavePage(ws.RootDir, folderIndexRel, $"# {seg}\n\n目录分类节点：`{accumKey}`。\n");
+                    existingPaths.Add(folderIndexRel);
+                }
+
+                string folderId = AllocateUniquePageId(existingIds);
+                existingIds.Add(folderId);
+                found = new PageNode {
+                    Id = folderId,
+                    Title = seg,
+                    Path = folderIndexRel,
+                    Status = "ok",
+                    Children = new List<PageNode>()
+                };
+                currentList.Add(found);
+                folderNodeMap[accumKey] = found;
+            }
+
+            found.Children ??= new List<PageNode>();
+            currentList = found.Children;
+            currentFolder = found;
+        }
+
+        return currentFolder!;
+    }
+
+    private static bool IsSkippedImportPath(string relSlashPath) {
+        string[] segs = relSlashPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < segs.Length; i++) {
+            if (segs[i].Equals(".git", StringComparison.OrdinalIgnoreCase)
+                || segs[i].Equals("node_modules", StringComparison.OrdinalIgnoreCase)
+                || segs[i].Equals("bin", StringComparison.OrdinalIgnoreCase)
+                || segs[i].Equals("obj", StringComparison.OrdinalIgnoreCase)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static string ExtractTitleFromMarkdown(string markdown, string fallback) {
         Match m = FirstH1Regex.Match(markdown ?? string.Empty);
         if (m.Success) {

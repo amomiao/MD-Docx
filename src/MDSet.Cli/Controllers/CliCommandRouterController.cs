@@ -113,16 +113,19 @@ public static class CliCommandRouterController {
             string mdsetPath = WorkspaceDiscoveryHelper.ResolveWorkspaceMdsetPath(
                 parsed.GetOption("--workspace", "-w"),
                 Environment.GetEnvironmentVariable(EnvWorkspaceVar),
-                out string source);
+                out string source,
+                requireLocal: parsed.HasFlag("--require-local"));
+            string? warn = BuildFallbackWarning(source);
             WorkspaceOpenResult ws = WorkspaceController.OpenProject(mdsetPath);
             return CliOutputHelper.WriteSuccess("ws.current", ws, new {
                 resolvedSource = source,
+                warning = warn,
                 title = ws.Manifest.Title,
                 rootDir = ws.RootDir,
                 mdsetPath = ws.MdsetPath,
                 pageCount = PageTreeHelper.FlattenPages(ws.RootDir, ws.Manifest).Count,
                 unfiledCount = ws.UnfiledPaths.Count
-            }, pretty, pathOnly, ws.MdsetPath);
+            }, pretty, pathOnly, ws.MdsetPath, resolvedSource: source, warning: warn);
         }
 
         if (action == "create") {
@@ -132,12 +135,25 @@ public static class CliCommandRouterController {
             }
 
             bool isQuickStart = parsed.HasFlag("--quickstart");
+            string? preset = parsed.GetOption("--preset")?.Trim().ToLowerInvariant();
+            bool isVibeCorpus = string.Equals(preset, "vibe-corpus", StringComparison.OrdinalIgnoreCase);
             string title = parsed.GetOption("--title", "-t") ?? Path.GetFileName(Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            WorkspaceOpenResult ws = isQuickStart
-                ? WorkspaceController.EnsureQuickStartWorkspace(dir)
-                : WorkspaceController.CreateWorkspace(dir, title);
 
-            bool tocInitialized = false;
+            WorkspaceOpenResult ws;
+            if (isQuickStart) {
+                ws = WorkspaceController.EnsureQuickStartWorkspace(dir);
+            }
+            else if (isVibeCorpus) {
+                ws = WorkspaceController.CreateVibeCorpusWorkspace(dir, title);
+            }
+            else if (!string.IsNullOrWhiteSpace(preset)) {
+                throw new ArgumentException($"未知预设 --preset {preset}。支持: vibe-corpus。");
+            }
+            else {
+                ws = WorkspaceController.CreateWorkspace(dir, title);
+            }
+
+            bool tocInitialized = isVibeCorpus;
             if (parsed.HasFlag("--with-toc")) {
                 TocSyncHelper.SyncToc(ws, new TocSyncOptions {
                     CreateMarkersIfMissing = true,
@@ -159,10 +175,11 @@ public static class CliCommandRouterController {
                 rootDir = ws.RootDir,
                 mdsetPath = ws.MdsetPath,
                 quickStart = isQuickStart,
+                preset = isVibeCorpus ? "vibe-corpus" : null,
                 tocInitialized,
                 registeredRecent,
                 firstPage
-            }, pretty, pathOnly, ws.MdsetPath);
+            }, pretty, pathOnly, ws.MdsetPath, resolvedSource: "created");
         }
 
         if (action == "register") {
@@ -479,7 +496,29 @@ public static class CliCommandRouterController {
             }, pretty);
         }
 
-        throw new ArgumentException($"未知 page 子命令: {action}。支持: list, path, create, rename, move, delete, adopt。");
+        if (action == "import-dir") {
+            string? fromDir = parsed.GetOption("--from");
+            if (string.IsNullOrWhiteSpace(fromDir)) {
+                throw new ArgumentException("page import-dir 必须提供 --from <源目录路径>。");
+            }
+
+            PageAdoptResult imported = PageTreeHelper.ImportDirectory(
+                ws,
+                fromDir,
+                parsed.GetOption("--parent", "-p"),
+                parsed.GetOption("--subdir"),
+                nestedFolders: parsed.HasFlag("--nested-folders"));
+            bool tocSynced = imported.AdoptedPages.Count > 0 && MaybeSyncTocAfterMutation(ws, parsed);
+
+            return CliOutputHelper.WriteSuccess("page.import-dir", ws, new {
+                importedCount = imported.AdoptedPages.Count,
+                importedPages = imported.AdoptedPages,
+                skippedPaths = imported.SkippedPaths,
+                tocSynced
+            }, pretty);
+        }
+
+        throw new ArgumentException($"未知 page 子命令: {action}。支持: list, path, create, rename, move, delete, adopt, import-dir。");
     }
 
     private static int HandleTocCommand(string action, ParsedCliArgs parsed, bool pretty, bool pathOnly) {
@@ -793,11 +832,12 @@ Workflow:
   2. Read/Edit/Write the pure `.md` file directly at `absolutePath` using native file tools.
   3. Sync Page 1 TOC & verify links: `mdset toc sync [--with-summary] && mdset ws health --strict`.
 
-Workspace Resolution Order:
-  --workspace/-w <dir|file.mdset>  >  $env:MDSET_WORKSPACE  >  MDSetStudio settings.json LastWorkspacePath
+Workspace Resolution Order (anti-crosstalk):
+  --workspace/-w <dir|file.mdset>  >  $env:MDSET_WORKSPACE  >  cwd upward (.vibe/Corpus/*.mdset | Assets/.vibe/Corpus/*.mdset)  >  MDSetStudio settings.json LastWorkspacePath
+  Tip: pass `--require-local` to forbid falling back to global LastWorkspacePath in multi-project environments.
 
 Commands (all return UTF-8 JSON `{ok, command, workspace, data}`; add `--path-only` for single path):
-  ws list | current | create --dir <d> [--title <t>] [--quickstart] [--with-toc] [--register-recent]
+  ws list | current [--require-local] | create --dir <d> [--title <t>] [--quickstart|--preset vibe-corpus] [--with-toc] [--register-recent]
   ws register [<dir|mdset>] | config [--title <t>] [--theme <m>] [--layout-width <w>] [--assets-dir <a>]
   ws export-md --out <file.md> [--page <target>] [--no-toc] | open | info | health [--strict]
   page list [--flat]
@@ -807,6 +847,7 @@ Commands (all return UTF-8 JSON `{ok, command, workspace, data}`; add `--path-on
   page move <target> [--parent <id|root>] [--index <n>|--before <id>|--after <id>] [--sync-toc|--no-sync-toc]
   page delete <target> [--keep-file] [--recursive] [--sync-toc|--no-sync-toc]
   page adopt [<relPath>|--all] [--parent <id>] [--sync-toc|--no-sync-toc]
+  page import-dir --from <dir> [--parent <id>] [--subdir <name>] [--nested-folders] [--sync-toc|--no-sync-toc]
   toc inspect | sync [--with-summary] [--with-headings] [--include-self] [--max-depth <n>] | check
   asset add <localFile> [--from-page <target>] [--alt <text>]   (returns ready-to-paste `markdownSnippet`)
   asset list [--orphans-only] | clean [--dry-run]
@@ -839,8 +880,22 @@ Exit Codes: 0=OK, 2=InvalidArgs, 3=NotFound, 4=Policy/ValidationFailed, 1=Runtim
         string mdsetPath = WorkspaceDiscoveryHelper.ResolveWorkspaceMdsetPath(
             parsed.GetOption("--workspace", "-w"),
             Environment.GetEnvironmentVariable(EnvWorkspaceVar),
-            out resolvedSource);
+            out resolvedSource,
+            requireLocal: parsed.HasFlag("--require-local"));
+        string? warn = BuildFallbackWarning(resolvedSource);
+        if (!string.IsNullOrEmpty(warn)) {
+            Console.Error.WriteLine($"[WARN] {warn}");
+        }
+
         return WorkspaceController.OpenProject(mdsetPath);
+    }
+
+    private static string? BuildFallbackWarning(string resolvedSource) {
+        if (resolvedSource == "lastWorkspace" || resolvedSource == "recentWorkspace") {
+            return "未传入 --workspace 且未在当前项目发现 .vibe/Corpus/*.mdset，已回退至全局桌面端最近工作区（可传 -w 或 --require-local 防串台）。";
+        }
+
+        return null;
     }
 
     private static bool MaybeSyncTocAfterMutation(WorkspaceOpenResult ws, ParsedCliArgs parsed) {

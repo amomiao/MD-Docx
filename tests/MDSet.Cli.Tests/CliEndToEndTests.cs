@@ -168,7 +168,35 @@ public sealed class CliEndToEndTests : IDisposable {
         Assert.Contains("欢迎使用 MDSet Studio", mergedText);
     }
 
+    [Fact]
+    public void Cli_VibeCorpusPreset_ImportDir_AndRequireLocalGuard_Work() {
+        string corpusDir = Path.Combine(_tempRoot, "VibeProj", ".vibe", "Corpus");
+        CliProcessResult created = RunCli("ws", "create", "--dir", corpusDir, "--title", "项目语料", "--preset", "vibe-corpus");
+        Assert.Equal(CliOutputHelper.ExitOk, created.ExitCode);
+        using JsonDocument cDoc = JsonDocument.Parse(created.StdOut);
+        Assert.Equal("vibe-corpus", cDoc.RootElement.GetProperty("data").GetProperty("preset").GetString());
+
+        string srcDir = Path.Combine(_tempRoot, "OldNotes");
+        Directory.CreateDirectory(srcDir);
+        File.WriteAllText(Path.Combine(srcDir, "note.md"), "# 历史笔记\n\n迁移测试内容。\n", new UTF8Encoding(false));
+
+        CliProcessResult imp = RunCli("-w", corpusDir, "page", "import-dir", "--from", srcDir, "--parent", "p-exp", "--subdir", "legacy", "--sync-toc");
+        Assert.Equal(CliOutputHelper.ExitOk, imp.ExitCode);
+        using JsonDocument impDoc = JsonDocument.Parse(imp.StdOut);
+        Assert.Equal(1, impDoc.RootElement.GetProperty("data").GetProperty("importedCount").GetInt32());
+
+        // 从无本地语料库的临时目录执行 --require-local 必须拦截并返回退出码 3
+        string isolatedDir = Path.Combine(_tempRoot, "NoCorpusDir");
+        Directory.CreateDirectory(isolatedDir);
+        CliProcessResult blocked = RunCliInDir(isolatedDir, "ws", "current", "--require-local");
+        Assert.Equal(CliOutputHelper.ExitNotFound, blocked.ExitCode);
+    }
+
     private CliProcessResult RunCli(params string[] cliArgs) {
+        return RunCliInDir(null, cliArgs);
+    }
+
+    private CliProcessResult RunCliInDir(string? workingDir, params string[] cliArgs) {
         ProcessStartInfo psi = new() {
             FileName = "dotnet",
             RedirectStandardOutput = true,
@@ -177,6 +205,10 @@ public sealed class CliEndToEndTests : IDisposable {
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+
+        if (!string.IsNullOrWhiteSpace(workingDir)) {
+            psi.WorkingDirectory = workingDir;
+        }
 
         psi.ArgumentList.Add(_cliDllPath);
         for (int i = 0; i < cliArgs.Length; i++) {

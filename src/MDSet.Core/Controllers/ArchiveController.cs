@@ -157,51 +157,66 @@ public static class ArchiveController {
             }
         }
 
+        bool createdRestoreRoot = !Directory.Exists(restoreRoot);
         Directory.CreateDirectory(restoreRoot);
 
         int extractedCount = 0;
-        using MemoryStream zipStream = new(zipBytes, writable: false);
-        using ZipArchive archive = new(zipStream, ZipArchiveMode.Read);
+        try {
+            using MemoryStream zipStream = new(zipBytes, writable: false);
+            using ZipArchive archive = new(zipStream, ZipArchiveMode.Read);
 
-        // 第一遍先对所有条目执行 Zip Slip 预检，确保发现恶意条目时零文件落盘
-        for (int i = 0; i < archive.Entries.Count; i++) {
-            string rawEntryName = archive.Entries[i].FullName;
-            if (string.IsNullOrEmpty(rawEntryName) || rawEntryName.EndsWith('/') || rawEntryName.EndsWith('\\')) {
-                continue;
+            // 第一遍先对所有条目执行 Zip Slip 预检，确保发现恶意条目时零文件落盘
+            for (int i = 0; i < archive.Entries.Count; i++) {
+                string rawEntryName = archive.Entries[i].FullName;
+                if (string.IsNullOrEmpty(rawEntryName) || rawEntryName.EndsWith('/') || rawEntryName.EndsWith('\\')) {
+                    continue;
+                }
+
+                _ = PathGuardHelper.ResolveSafePath(restoreRoot, rawEntryName);
             }
 
-            _ = PathGuardHelper.ResolveSafePath(restoreRoot, rawEntryName);
-        }
+            // 第二遍安全落盘
+            for (int i = 0; i < archive.Entries.Count; i++) {
+                ZipArchiveEntry entry = archive.Entries[i];
+                if (string.IsNullOrEmpty(entry.FullName) || entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) {
+                    continue;
+                }
 
-        // 第二遍安全落盘
-        for (int i = 0; i < archive.Entries.Count; i++) {
-            ZipArchiveEntry entry = archive.Entries[i];
-            if (string.IsNullOrEmpty(entry.FullName) || entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) {
-                continue;
+                string destFull = PathGuardHelper.ResolveSafePath(restoreRoot, entry.FullName);
+                string? destDir = Path.GetDirectoryName(destFull);
+                if (!string.IsNullOrEmpty(destDir)) {
+                    Directory.CreateDirectory(destDir);
+                }
+
+                using Stream inStream = entry.Open();
+                using FileStream outStream = File.Create(destFull);
+                inStream.CopyTo(outStream);
+                extractedCount++;
             }
 
-            string destFull = PathGuardHelper.ResolveSafePath(restoreRoot, entry.FullName);
-            string? destDir = Path.GetDirectoryName(destFull);
-            if (!string.IsNullOrEmpty(destDir)) {
-                Directory.CreateDirectory(destDir);
+            string[] mdsets = Directory.GetFiles(restoreRoot, "*.mdset", SearchOption.TopDirectoryOnly);
+            if (mdsets.Length == 0) {
+                throw new InvalidDataException("归档包根目录缺少 *.mdset 项目清单文件。");
             }
 
-            using Stream inStream = entry.Open();
-            using FileStream outStream = File.Create(destFull);
-            inStream.CopyTo(outStream);
-            extractedCount++;
+            return new RestoreArchiveResult {
+                MdsetPath = mdsets[0],
+                RestoredRootDir = restoreRoot,
+                ExtractedFiles = extractedCount
+            };
         }
+        catch {
+            if (createdRestoreRoot && Directory.Exists(restoreRoot)) {
+                try {
+                    Directory.Delete(restoreRoot, recursive: true);
+                }
+                catch {
+                    // 忽略清理异常，保留原始失败堆栈
+                }
+            }
 
-        string[] mdsets = Directory.GetFiles(restoreRoot, "*.mdset", SearchOption.TopDirectoryOnly);
-        if (mdsets.Length == 0) {
-            throw new InvalidDataException("归档包根目录缺少 *.mdset 项目清单文件。");
+            throw;
         }
-
-        return new RestoreArchiveResult {
-            MdsetPath = mdsets[0],
-            RestoredRootDir = restoreRoot,
-            ExtractedFiles = extractedCount
-        };
     }
 
     /// <summary> 解压至独立预览缓存目录以支持只读预览打开 </summary>
@@ -220,11 +235,16 @@ public static class ArchiveController {
             return;
         }
 
-        string allowedBase = string.IsNullOrWhiteSpace(previewBaseDir)
+        string allowedBaseRaw = string.IsNullOrWhiteSpace(previewBaseDir)
             ? Path.GetFullPath(Path.Combine(Path.GetTempPath(), "MDSetStudio_Preview"))
             : Path.GetFullPath(previewBaseDir);
-        string fullTarget = Path.GetFullPath(previewRootDir);
-        if (!fullTarget.StartsWith(allowedBase, StringComparison.OrdinalIgnoreCase)) {
+        string allowedBaseNoSep = allowedBaseRaw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string allowedBaseWithSep = allowedBaseNoSep + Path.DirectorySeparatorChar;
+        string fullTarget = Path.GetFullPath(previewRootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        // 严禁删除预览基目录自身或同前缀兄弟目录（如 PreviewBase_Other）
+        if (fullTarget.Equals(allowedBaseNoSep, StringComparison.OrdinalIgnoreCase)
+            || !fullTarget.StartsWith(allowedBaseWithSep, StringComparison.OrdinalIgnoreCase)) {
             return;
         }
 

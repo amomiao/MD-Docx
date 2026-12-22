@@ -8,7 +8,8 @@ public sealed class WorkspaceWatcherAgent : IDisposable {
     private readonly int _debounceMs;
     private readonly TimeSpan _defaultSelfWriteTtl;
     private readonly ConcurrentDictionary<string, DateTimeOffset> _selfWriteWhitelistDic = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, Timer> _pendingDebounceDic = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Timer> _pendingDebounceDic = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _debounceLock = new();
     private FileSystemWatcher? _watcher;
     private string _rootDir = string.Empty;
     private bool _disposed;
@@ -53,11 +54,14 @@ public sealed class WorkspaceWatcherAgent : IDisposable {
             _watcher = null;
         }
 
-        foreach (KeyValuePair<string, Timer> pair in _pendingDebounceDic) {
-            pair.Value.Dispose();
+        lock (_debounceLock) {
+            foreach (KeyValuePair<string, Timer> pair in _pendingDebounceDic) {
+                pair.Value.Dispose();
+            }
+
+            _pendingDebounceDic.Clear();
         }
 
-        _pendingDebounceDic.Clear();
         _selfWriteWhitelistDic.Clear();
     }
 
@@ -121,18 +125,26 @@ public sealed class WorkspaceWatcherAgent : IDisposable {
             return;
         }
 
-        _pendingDebounceDic.AddOrUpdate(
-            rel,
-            key => new Timer(_ => EmitDebounced(key), null, _debounceMs, Timeout.Infinite),
-            (_, existingTimer) => {
+        lock (_debounceLock) {
+            if (_disposed) {
+                return;
+            }
+
+            if (_pendingDebounceDic.TryGetValue(rel, out Timer? existingTimer)) {
                 existingTimer.Change(_debounceMs, Timeout.Infinite);
-                return existingTimer;
-            });
+            }
+            else {
+                _pendingDebounceDic[rel] = new Timer(_ => EmitDebounced(rel), null, _debounceMs, Timeout.Infinite);
+            }
+        }
     }
 
     private void EmitDebounced(string relativePath) {
-        if (_pendingDebounceDic.TryRemove(relativePath, out Timer? timer)) {
-            timer.Dispose();
+        lock (_debounceLock) {
+            if (_pendingDebounceDic.TryGetValue(relativePath, out Timer? timer)) {
+                _pendingDebounceDic.Remove(relativePath);
+                timer.Dispose();
+            }
         }
 
         if (_disposed || IsInternalWriteSuppressed(relativePath)) {

@@ -128,6 +128,47 @@ describe('MDSet Markdown Bidirectional Round-Trip Gate', () => {
     expect(serialized).toContain('[系统架构](./系统架构.md)');
     expect(serialized).not.toContain('%E6%9B%B4');
   });
+
+  it('sanitizes XSS payloads (<script>, onerror, javascript:) during inert HTML parsing', () => {
+    const hostileMd = [
+      '# 不可信文档',
+      '',
+      '<script>window.__pwned = true;</script>',
+      '<img src="x" onerror="window.__pwned = true" alt="bad" />',
+      '<a href="javascript:alert(1)">恶意链接</a>',
+      '正常正文段落。',
+    ].join('\n');
+
+    const html = parseMarkdownToTipTapHtml(hostileMd);
+    expect(html.toLowerCase()).not.toContain('<script');
+    expect(html.toLowerCase()).not.toContain('onerror');
+    expect(html.toLowerCase()).not.toContain('javascript:');
+    expect(html).toContain('正常正文段落。');
+  });
+
+  it('preserves <!-- mdset:toc:start/end --> anchors cleanly across WYSIWYG round-trip', () => {
+    const md = [
+      '# 首页概览',
+      '',
+      '手写导语。',
+      '',
+      '<!-- mdset:toc:start -->',
+      '- [快速开始](./01_快速开始.md)',
+      '<!-- mdset:toc:end -->',
+      '',
+      '尾部手写说明。',
+    ].join('\n');
+
+    const editor = createHeadlessEditor(md);
+    const serialized = serializeTipTapDocToMarkdown(editor.state.doc);
+    editor.destroy();
+
+    expect(serialized).toContain('<!-- mdset:toc:start -->');
+    expect(serialized).toContain('<!-- mdset:toc:end -->');
+    expect(serialized).toContain('[快速开始](./01_快速开始.md)');
+    expect(serialized).toContain('手写导语。');
+    expect(serialized).toContain('尾部手写说明。');
+  });
 });
 
 describe('MDSet Sidecar Annotation Anchoring Gate (TextQuote + Weighted Disambiguation)', () => {

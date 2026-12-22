@@ -16,6 +16,10 @@ src/MDSet.Desktop/wwwroot/
 
 # Published binaries (rebuild via BuildRelease.bat or dotnet publish)
 dist/
+MDSetLauncher.exe
+
+# Internal VIBE development governance metadata (kept locally, excluded from public repo)
+.vibe/
 
 # Temp & OS files
 *.tmp

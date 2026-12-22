@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>MDSetLauncher</AssemblyName>
+    <RootNamespace>MDSet.Launcher</RootNamespace>
+    <ApplicationIcon>..\MDSet.Desktop\Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+</Project>

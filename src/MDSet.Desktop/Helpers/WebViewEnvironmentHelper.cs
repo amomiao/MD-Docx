@@ -31,11 +31,17 @@ public static class WebViewEnvironmentHelper {
                 : Path.GetFullPath(customUserDataDir);
             Directory.CreateDirectory(userDataDir);
 
+            string trustedOrigin = $"https://{VirtualHostName}";
             CoreWebView2CustomSchemeRegistration mdsetScheme = new("mdset") {
                 TreatAsSecure = true,
                 HasAuthorityComponent = true,
-                AllowedOrigins = { "*" }
+                AllowedOrigins = { trustedOrigin }
             };
+
+            string? devUrl = Environment.GetEnvironmentVariable("MDSET_DEV_URL");
+            if (!string.IsNullOrWhiteSpace(devUrl) && Uri.TryCreate(devUrl, UriKind.Absolute, out Uri? devUri)) {
+                mdsetScheme.AllowedOrigins.Add(devUri.GetLeftPart(UriPartial.Authority));
+            }
 
             CoreWebView2EnvironmentOptions options = new(
                 additionalBrowserArguments: null,
@@ -116,8 +122,9 @@ public static class WebViewEnvironmentHelper {
             return;
         }
 
+        string trustedOrigin = ResolveTrustedCorsOrigin();
         if (string.IsNullOrWhiteSpace(rootDir)) {
-            args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 404, "Not Found", "Access-Control-Allow-Origin: *");
+            args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 404, "Not Found", $"Access-Control-Allow-Origin: {trustedOrigin}");
             return;
         }
 
@@ -131,19 +138,28 @@ public static class WebViewEnvironmentHelper {
             string decodedRel = Uri.UnescapeDataString(stripped).TrimStart('/');
             string fullPath = PathGuardHelper.ResolveSafePath(rootDir, decodedRel);
             if (!File.Exists(fullPath)) {
-                args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 404, "Not Found", "Access-Control-Allow-Origin: *");
+                args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 404, "Not Found", $"Access-Control-Allow-Origin: {trustedOrigin}");
                 return;
             }
 
             byte[] bytes = File.ReadAllBytes(fullPath);
             MemoryStream mem = new(bytes);
             string contentType = ResolveMimeType(fullPath);
-            string headers = $"Content-Type: {contentType}\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *";
+            string headers = $"Content-Type: {contentType}\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: {trustedOrigin}";
             args.Response = coreWebView.Environment.CreateWebResourceResponse(mem, 200, "OK", headers);
         }
         catch {
-            args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "Access-Control-Allow-Origin: *");
+            args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 403, "Forbidden", $"Access-Control-Allow-Origin: {trustedOrigin}");
         }
+    }
+
+    private static string ResolveTrustedCorsOrigin() {
+        string? devUrl = Environment.GetEnvironmentVariable("MDSET_DEV_URL");
+        if (!string.IsNullOrWhiteSpace(devUrl) && Uri.TryCreate(devUrl, UriKind.Absolute, out Uri? devUri)) {
+            return devUri.GetLeftPart(UriPartial.Authority);
+        }
+
+        return $"https://{VirtualHostName}";
     }
 
     private static string ResolveMimeType(string filePath) {

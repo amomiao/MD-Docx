@@ -120,12 +120,14 @@ public static class WorkspaceDiscoveryHelper {
         return list;
     }
 
-    /// <summary> 按优先级解析目标 .mdset 文件路径：显式参数 > 环境变量 > settings.json 最近工作区 </summary>
+    /// <summary> 按优先级解析目标 .mdset 文件路径：显式参数 > 环境变量 > cwd 向上探测项目本地语料库 > settings.json 最近工作区 </summary>
     public static string ResolveWorkspaceMdsetPath(
         string? explicitWorkspace,
         string? envWorkspace,
         out string resolvedSource,
-        string? overrideBootstrapDir = null) {
+        string? overrideBootstrapDir = null,
+        string? overrideCwd = null,
+        bool requireLocal = false) {
         if (!string.IsNullOrWhiteSpace(explicitWorkspace)) {
             resolvedSource = "explicit";
             return ResolvePathOrDirectoryToMdset(explicitWorkspace);
@@ -134,6 +136,18 @@ public static class WorkspaceDiscoveryHelper {
         if (!string.IsNullOrWhiteSpace(envWorkspace)) {
             resolvedSource = "env";
             return ResolvePathOrDirectoryToMdset(envWorkspace);
+        }
+
+        string startDir = string.IsNullOrWhiteSpace(overrideCwd) ? Directory.GetCurrentDirectory() : overrideCwd;
+        string? localMdset = FindLocalProjectCorpusMdset(startDir);
+        if (!string.IsNullOrWhiteSpace(localMdset)) {
+            resolvedSource = "localProject";
+            return localMdset;
+        }
+
+        if (requireLocal) {
+            throw new FileNotFoundException(
+                $"未在当前目录及其祖先目录检测到项目本地语料库 (.vibe/Corpus/*.mdset 或 Assets/.vibe/Corpus/*.mdset)，已按 --require-local 拦截回退至全局最近工作区。请显式传入 --workspace <路径> 或先创建本地语料库。");
         }
 
         DataRootDiscoveryInfo discovery = DiscoverDataRoot(overrideBootstrapDir);
@@ -150,6 +164,48 @@ public static class WorkspaceDiscoveryHelper {
         }
 
         throw new FileNotFoundException("未找到默认工作区。请通过 --workspace <目录或.mdset路径> 指定，或设置 MDSET_WORKSPACE 环境变量。");
+    }
+
+    /// <summary> 从指定目录向上逐级探测项目本地语料库（支持 .vibe/Corpus/*.mdset 与 Unity Assets/.vibe/Corpus/*.mdset） </summary>
+    public static string? FindLocalProjectCorpusMdset(string startDir) {
+        if (string.IsNullOrWhiteSpace(startDir)) {
+            return null;
+        }
+
+        DirectoryInfo? dir;
+        try {
+            dir = new DirectoryInfo(Path.GetFullPath(startDir));
+        }
+        catch {
+            return null;
+        }
+
+        string[] candidateRelDirs = new[] {
+            Path.Combine(".vibe", "Corpus"),
+            Path.Combine("Assets", ".vibe", "Corpus")
+        };
+
+        while (dir != null && dir.Exists) {
+            for (int i = 0; i < candidateRelDirs.Length; i++) {
+                string corpusDir = Path.Combine(dir.FullName, candidateRelDirs[i]);
+                if (!Directory.Exists(corpusDir)) {
+                    continue;
+                }
+
+                string[] mdsets = Directory.GetFiles(corpusDir, "*.mdset", SearchOption.TopDirectoryOnly);
+                if (mdsets.Length == 1) {
+                    return Path.GetFullPath(mdsets[0]);
+                }
+
+                if (mdsets.Length > 1) {
+                    throw new InvalidOperationException($"检测到多个本地语料库清单，请通过 --workspace 显式指定: {corpusDir}");
+                }
+            }
+
+            dir = dir.Parent;
+        }
+
+        return null;
     }
 
     /// <summary> 将指定路径（.mdset 文件或包含唯一 .mdset 的目录）解析为规范化 .mdset 绝对路径 </summary>

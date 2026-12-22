@@ -53,6 +53,64 @@ public static class WorkspaceController {
         return OpenProject(mdsetPath, isReadOnlyPreview: false);
     }
 
+    /// <summary> 创建面向 VIBE 生态的标准语料库骨架（概览 TOC + 五大标准分类目录） </summary>
+    public static WorkspaceOpenResult CreateVibeCorpusWorkspace(string targetDir, string? title = null) {
+        string fullRoot = Path.GetFullPath(targetDir);
+        Directory.CreateDirectory(fullRoot);
+        Directory.CreateDirectory(Path.Combine(fullRoot, "pages"));
+        Directory.CreateDirectory(Path.Combine(fullRoot, "assets"));
+        Directory.CreateDirectory(Path.Combine(fullRoot, "meta"));
+
+        string safeTitle = string.IsNullOrWhiteSpace(title) ? "项目语料库" : title.Trim();
+        string slug = PathGuardHelper.BuildSafeSlug(safeTitle, "corpus");
+        string mdsetPath = Path.Combine(fullRoot, slug + ".mdset");
+
+        SavePage(fullRoot, "pages/00_概览.md", $"""
+            # {safeTitle}
+
+            本项目语料库由 **MDSet Studio** 统一管理，每一页均为独立纯净的 `.md` 文件，支持人类与 AI Agent 通过 `mdset` 命令行桥协作维护。
+
+            ## 文档集目录
+
+            <!-- mdset:toc:start -->
+            <!-- mdset:toc:end -->
+            """);
+
+        SavePage(fullRoot, "pages/01_计划与设计.md", "# 计划与设计\n\n存放实施计划、架构设计与规格方案。\n");
+        SavePage(fullRoot, "pages/02_调研与技术档案.md", "# 调研与技术档案\n\n存放技术选型调研、源码剖析与外部参考资料摘要。\n");
+        SavePage(fullRoot, "pages/03_待办与交接.md", "# 待办与交接\n\n存放跨会话任务交接、待办事项与阶段检查清单。\n");
+        SavePage(fullRoot, "pages/04_经验库.md", "# 经验库\n\n沉淀踩坑记录、最佳实践与可复用的经验备忘。\n");
+        SavePage(fullRoot, "pages/05_开发日志与回执.md", "# 开发日志与回执\n\n归档阶段交付回执、验收报告与变更日志。\n");
+
+        ProjectManifest manifest = new() {
+            SchemaVersion = 1,
+            ProjectId = Guid.NewGuid().ToString("N").Substring(0, 12),
+            Title = safeTitle,
+            Theme = "modern",
+            LayoutWidth = "standard",
+            AssetsDir = "assets",
+            Pages = new List<PageNode> {
+                new() { Id = "p-overview", Title = "概览", Path = "pages/00_概览.md", Status = "ok" },
+                new() { Id = "p-plans", Title = "计划与设计", Path = "pages/01_计划与设计.md", Status = "ok" },
+                new() { Id = "p-research", Title = "调研与技术档案", Path = "pages/02_调研与技术档案.md", Status = "ok" },
+                new() { Id = "p-todo", Title = "待办与交接", Path = "pages/03_待办与交接.md", Status = "ok" },
+                new() { Id = "p-exp", Title = "经验库", Path = "pages/04_经验库.md", Status = "ok" },
+                new() { Id = "p-receipts", Title = "开发日志与回执", Path = "pages/05_开发日志与回执.md", Status = "ok" }
+            }
+        };
+
+        SaveManifest(mdsetPath, manifest);
+
+        string commentsFull = PathGuardHelper.ResolveSafePath(fullRoot, "meta/comments.json");
+        if (!File.Exists(commentsFull)) {
+            WriteTextAtomic(commentsFull, JsonSerializer.Serialize(new CommentsDocument(), WorkspaceJsonDefaults.Options));
+        }
+
+        WorkspaceOpenResult opened = OpenProject(mdsetPath, isReadOnlyPreview: false);
+        TocSyncHelper.SyncToc(opened, new TocSyncOptions { CreateMarkersIfMissing = true });
+        return opened;
+    }
+
     /// <summary> 打开工作区并执行双向目录对账（标记 missing 节点 + 发现 pages/ 下未归档 .md） </summary>
     public static WorkspaceOpenResult OpenProject(string mdsetPath, bool isReadOnlyPreview = false, string? previewSourceArchive = null) {
         if (string.IsNullOrWhiteSpace(mdsetPath) || !File.Exists(mdsetPath)) {

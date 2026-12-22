@@ -622,25 +622,23 @@ export function RibbonBar({
         )}
 
         {activeTab === 'reference' && (
-          <>
-            <div className="ribbon-group">
-              <div className="ribbon-group-body">
-                <button type="button" className="r-btn r-btn-lg" data-alt-tip="页目录" onClick={() => editorRef.current?.insertMarkdownSnippet('\n[TOC]\n')}>
-                  <FileText size={16} />
-                  <span>页目录</span>
-                </button>
-                <button type="button" className="r-btn r-btn-lg" data-alt-tip="脚注" onClick={() => editorRef.current?.insertMarkdownSnippet('[^1]\n\n[^1]: 脚注说明内容\n')}>
-                  <Rows3 size={16} />
-                  <span>脚注</span>
-                </button>
-                <button type="button" className="r-btn r-btn-lg" data-alt-tip="反链" onClick={() => toggleRightPanel('backlinks')}>
-                  <Link2 size={16} />
-                  <span>反向链接</span>
-                </button>
-              </div>
-              <div className="ribbon-group-label">索引与知识关联</div>
+          <div className="ribbon-group">
+            <div className="ribbon-group-body">
+              <button type="button" className="r-btn r-btn-lg" data-alt-tip="页目录" onClick={() => editorRef.current?.insertMarkdownSnippet('\n[TOC]\n')}>
+                <FileText size={16} />
+                <span>页目录</span>
+              </button>
+              <button type="button" className="r-btn r-btn-lg" data-alt-tip="脚注" onClick={() => editorRef.current?.insertMarkdownSnippet('[^1]\n\n[^1]: 脚注说明内容\n')}>
+                <Rows3 size={16} />
+                <span>脚注</span>
+              </button>
+              <button type="button" className="r-btn r-btn-lg" data-alt-tip="反链" onClick={() => toggleRightPanel('backlinks')}>
+                <Link2 size={16} />
+                <span>反向链接</span>
+              </button>
             </div>
-          </>
+            <div className="ribbon-group-label">索引与知识关联</div>
+          </div>
         )}
 
         {activeTab === 'review' && (

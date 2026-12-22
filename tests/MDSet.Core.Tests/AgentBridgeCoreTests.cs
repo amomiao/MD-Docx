@@ -166,7 +166,7 @@ public sealed class AgentBridgeCoreTests : IDisposable {
         bool registered = WorkspaceDiscoveryHelper.TryRegisterRecentWorkspace(created.MdsetPath, fakeBootstrapDir);
         Assert.True(registered);
 
-        string resolved = WorkspaceDiscoveryHelper.ResolveWorkspaceMdsetPath(null, null, out string source, fakeBootstrapDir);
+        string resolved = WorkspaceDiscoveryHelper.ResolveWorkspaceMdsetPath(null, null, out string source, fakeBootstrapDir, overrideCwd: _tempRoot);
         Assert.Equal("lastWorkspace", source);
         Assert.Equal(created.MdsetPath, resolved);
 
@@ -174,5 +174,71 @@ public sealed class AgentBridgeCoreTests : IDisposable {
         Assert.Single(list);
         Assert.Equal("演示项目", list[0].Title);
         Assert.True(list[0].IsLastActive);
+    }
+
+    [Fact]
+    public void WorkspaceDiscovery_LocalProjectCorpusTakesPriorityAndRequireLocalBlocksFallback() {
+        string projRoot = Path.Combine(_tempRoot, "BizProject");
+        string corpusDir = Path.Combine(projRoot, ".vibe", "Corpus");
+        string deepSubDir = Path.Combine(projRoot, "src", "moduleA");
+        Directory.CreateDirectory(deepSubDir);
+
+        WorkspaceOpenResult localWs = WorkspaceController.CreateVibeCorpusWorkspace(corpusDir, "业务语料库");
+        Assert.Equal(6, localWs.Manifest.Pages.Count);
+        Assert.True(TocSyncHelper.WorkspaceHasTocMarkers(localWs));
+
+        // 从深层子目录向上探测应命中本地 .vibe/Corpus/*.mdset，而非全局 LastWorkspacePath
+        string resolved = WorkspaceDiscoveryHelper.ResolveWorkspaceMdsetPath(
+            null,
+            null,
+            out string source,
+            overrideCwd: deepSubDir);
+        Assert.Equal("localProject", source);
+        Assert.Equal(localWs.MdsetPath, resolved);
+
+        // 在无本地语料库的隔离目录下启用 requireLocal 应抛出 FileNotFoundException 防串台
+        string emptyDir = Path.Combine(_tempRoot, "EmptyProj");
+        Directory.CreateDirectory(emptyDir);
+        Assert.Throws<FileNotFoundException>(() =>
+            WorkspaceDiscoveryHelper.ResolveWorkspaceMdsetPath(
+                null,
+                null,
+                out _,
+                overrideCwd: emptyDir,
+                requireLocal: true));
+    }
+
+    [Fact]
+    public void PageImportDirectory_PreservesStructureAndSkipsGit() {
+        string wsDir = Path.Combine(_tempRoot, "CorpusImport");
+        WorkspaceOpenResult ws = WorkspaceController.CreateVibeCorpusWorkspace(wsDir, "迁移测试");
+
+        string legacyDir = Path.Combine(_tempRoot, "LegacyTodo");
+        Directory.CreateDirectory(Path.Combine(legacyDir, "sub"));
+        File.WriteAllText(Path.Combine(legacyDir, "task1.md"), "# 任务一\n\n内容。\n", new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(legacyDir, "sub", "task2.md"), "# 子任务二\n\n内容。\n", new UTF8Encoding(false));
+
+        PageAdoptResult imported = PageTreeHelper.ImportDirectory(ws, legacyDir, parentTarget: "p-todo", targetSubdir: "todo", nestedFolders: true);
+        Assert.Equal(2, imported.AdoptedPages.Count);
+        Assert.Contains(imported.AdoptedPages, p => p.RelativePath == "pages/todo/task1.md" && p.Title == "任务一" && p.ParentId == "p-todo");
+        Assert.Contains(imported.AdoptedPages, p => p.RelativePath == "pages/todo/sub/task2.md" && p.Title == "子任务二" && p.ParentId != "p-todo");
+    }
+
+    [Fact]
+    public void TocSync_ExtractPageSummary_SkipsFrontmatterAndMetadataHeaders() {
+        string md = """
+---
+name: sample
+---
+# 实施方案
+
+> **负责干员**：墨桥 (MoQiao)
+> **版本**：v1.0
+> **状态**：已审批
+
+本方案用于打通 AI Agent 与 MDSet Studio 的命令行协作桥。
+""";
+        string? summary = TocSyncHelper.ExtractPageSummary(md);
+        Assert.Equal("本方案用于打通 AI Agent 与 MDSet Studio 的命令行协作桥。", summary);
     }
 }

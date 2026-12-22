@@ -66,7 +66,10 @@ public static class CliArgParserHelper {
         "--password",
         "--theme",
         "--layout-width",
-        "--assets-dir"
+        "--assets-dir",
+        "--preset",
+        "--from",
+        "--subdir"
     };
 
     /// <summary> 解析原始命令行参数数组 </summary>

@@ -55,6 +55,37 @@ export const MdImageNode = Image.extend({
   },
 });
 
+/** 受控目录锚块原子节点（无损往返保留 <!-- mdset:toc:start/end -->，避免 WYSIWYG 保存擦除） */
+export const TocMarkerNode = Node.create({
+  name: 'tocMarker',
+  group: 'block',
+  atom: true,
+  selectable: false,
+  draggable: false,
+
+  addAttributes() {
+    return {
+      markerKind: {
+        default: 'start',
+        parseHTML: (el) => (el.getAttribute('data-mdset-toc-marker') === 'end' ? 'end' : 'start'),
+        renderHTML: (attrs) => ({
+          'data-mdset-toc-marker': attrs.markerKind === 'end' ? 'end' : 'start',
+          class: 'mdset-toc-marker',
+          contenteditable: 'false',
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-mdset-toc-marker]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes)];
+  },
+});
+
 /** 旁路批注 DecorationSet 扩展（零正文污染） */
 export function createSidecarAnnotationExtension(onClickThread?: (threadId: string) => void) {
   return Extension.create({
@@ -83,6 +114,7 @@ export function buildMdSetExtensions(options?: {
       allowBase64: true,
     }),
     CalloutNode,
+    TocMarkerNode,
     Table.configure({ resizable: false }),
     TableRow,
     TableHeader,

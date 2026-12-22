@@ -63,7 +63,15 @@ public static partial class TocSyncHelper {
         return HasTocMarkers(md);
     }
 
-    /// <summary> 从页面 Markdown 提取首段单行简介（跳过标题、代码块、注释与分隔线） </summary>
+    private static readonly string[] MetadataPrefixMarkers = new[] {
+        "版本：", "版本:", "日期：", "日期:", "状态：", "状态:",
+        "负责干员：", "负责干员:", "交付员工：", "交付员工:", "拟任干员：", "拟任干员:",
+        "记账编号：", "记账编号:", "作者：", "作者:", "时间：", "时间:",
+        "前置依赖：", "前置依赖:", "审批决策：", "审批决策:",
+        "Version:", "Date:", "Status:", "Author:", "Reporter:"
+    };
+
+    /// <summary> 从页面 Markdown 提取首段单行简介（跳过 YAML Frontmatter、标题、代码块、注释、分隔线与元信息短标签） </summary>
     public static string? ExtractPageSummary(string markdown, int maxChars = 84) {
         if (string.IsNullOrWhiteSpace(markdown)) {
             return null;
@@ -71,9 +79,25 @@ public static partial class TocSyncHelper {
 
         string[] lines = markdown.Replace("\r\n", "\n").Split('\n');
         bool inFence = false;
+        bool inFrontmatter = false;
+        string? fallbackSummary = null;
 
         for (int i = 0; i < lines.Length; i++) {
             string line = lines[i].Trim();
+
+            if (i == 0 && line == "---") {
+                inFrontmatter = true;
+                continue;
+            }
+
+            if (inFrontmatter) {
+                if (line == "---") {
+                    inFrontmatter = false;
+                }
+
+                continue;
+            }
+
             if (line.StartsWith("```", StringComparison.Ordinal) || line.StartsWith("~~~", StringComparison.Ordinal)) {
                 inFence = !inFence;
                 continue;
@@ -99,14 +123,33 @@ public static partial class TocSyncHelper {
                 continue;
             }
 
-            if (cleaned.Length > maxChars) {
-                return cleaned.Substring(0, maxChars - 1).TrimEnd() + "…";
+            if (IsMetadataHeaderLine(cleaned)) {
+                fallbackSummary ??= cleaned;
+                continue;
             }
 
-            return cleaned;
+            return TruncateSummary(cleaned, maxChars);
         }
 
-        return null;
+        return fallbackSummary == null ? null : TruncateSummary(fallbackSummary, maxChars);
+    }
+
+    private static bool IsMetadataHeaderLine(string cleanedLine) {
+        for (int i = 0; i < MetadataPrefixMarkers.Length; i++) {
+            if (cleanedLine.StartsWith(MetadataPrefixMarkers[i], StringComparison.OrdinalIgnoreCase)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string TruncateSummary(string text, int maxChars) {
+        if (text.Length > maxChars) {
+            return text.Substring(0, maxChars - 1).TrimEnd() + "…";
+        }
+
+        return text;
     }
 
     /// <summary> 提取页面内的二级标题（##）用于目录导览 </summary>

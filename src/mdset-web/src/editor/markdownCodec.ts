@@ -9,6 +9,61 @@ import {
 export type AssetUrlResolver = (mdSrc: string) => string;
 
 const CALLOUT_HEADER_RE = /^\[!(INFO|TIP|WARNING|DANGER|NOTE|CAUTION)\]\s*/i;
+const DANGEROUS_TAGS = new Set([
+  'SCRIPT',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'FORM',
+  'META',
+  'LINK',
+  'STYLE',
+  'BASE',
+  'APPLET',
+  'TEMPLATE',
+]);
+const UNSAFE_URI_RE = /^\s*(javascript|vbscript|data:(?!image\/(?:png|jpe?g|gif|webp|svg\+xml|bmp|ico);))/i;
+
+/** 将代码块外的 <!-- mdset:toc:start/end --> 锚块替换为受控占位标签，防止 TipTap 解析时吞掉注释 */
+function protectTocMarkersBeforeParse(markdown: string): string {
+  const lines = (markdown ?? '').replace(/\r\n/g, '\n').split('\n');
+  let inFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    if (trimmed === '<!-- mdset:toc:start -->') {
+      lines[i] = '\n<div data-mdset-toc-marker="start"></div>\n';
+    } else if (trimmed === '<!-- mdset:toc:end -->') {
+      lines[i] = '\n<div data-mdset-toc-marker="end"></div>\n';
+    }
+  }
+  return lines.join('\n');
+}
+
+/** 对 DOMParser 产出的惰性文档树执行严格 XSS 清洗（绝不触发内联事件） */
+function sanitizeParsedDom(root: HTMLElement): void {
+  const elements = Array.from(root.querySelectorAll('*'));
+  for (const el of elements) {
+    if (DANGEROUS_TAGS.has(el.tagName)) {
+      el.remove();
+      continue;
+    }
+    for (const attr of Array.from(el.attributes)) {
+      const nameLower = attr.name.toLowerCase();
+      if (nameLower.startsWith('on') || nameLower === 'srcdoc' || nameLower === 'formaction') {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if ((nameLower === 'href' || nameLower === 'src' || nameLower === 'xlink:href') && UNSAFE_URI_RE.test(attr.value)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+}
 
 /** 对工作区相对路径链接安全解码（还原 %E6%9B%B4 等中文路径原文，外部 http/https/mailto 保持原样） */
 export function decodeRelativeLinkHref(rawHref: string): string {
@@ -81,11 +136,14 @@ export function createPatchedMarkdownIt(): MarkdownIt {
 
 const sharedMd = createPatchedMarkdownIt();
 
-/** 将纯文本 Markdown 转换为供 TipTap 解析的规范化 HTML（含 Callout / TaskList / 双源 Image） */
+/** 将纯文本 Markdown 转换为供 TipTap 解析的规范化安全 HTML（惰性 DOMParser 清洗 + TOC 锚块保护 + Callout / TaskList / 双源 Image） */
 export function parseMarkdownToTipTapHtml(markdown: string, resolveAssetUrl?: AssetUrlResolver): string {
-  const rendered = sharedMd.render(markdown ?? '');
-  const container = document.createElement('div');
-  container.innerHTML = rendered;
+  const preparedMd = protectTocMarkersBeforeParse(markdown ?? '');
+  const rendered = sharedMd.render(preparedMd);
+  // 使用 DOMParser 惰性文档解析，防止不可信 Markdown 中的 <img onerror=...> 在进入 TipTap 前执行脚本
+  const parsedDoc = new DOMParser().parseFromString(rendered, 'text/html');
+  const container = parsedDoc.body;
+  sanitizeParsedDom(container);
 
   // 1. 清洗代码块尾换行
   container.querySelectorAll('pre > code').forEach((codeEl) => {
@@ -197,7 +255,7 @@ function isTableMarkdownSerializable(tableNode: PMNode): boolean {
 
 /** 将 TipTap/ProseMirror 文档无损序列化回 100% 纯净 Markdown（绝不输出 mdset:// 或私密批注） */
 export function serializeTipTapDocToMarkdown(doc: PMNode): string {
-  let cellSerializer!: MarkdownSerializer;
+  const serializerRef: { current?: MarkdownSerializer } = {};
   const nodes: Record<string, (state: MarkdownSerializerState, node: PMNode, parent: PMNode, index: number) => void> = {
     doc(state, node) {
       state.renderContent(node);
@@ -213,6 +271,11 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
       const kind = String(node.attrs.calloutType || 'info').toUpperCase();
       state.write(`> [!${kind}]\n`);
       state.wrapBlock('> ', null, node, () => state.renderContent(node));
+    },
+    tocMarker(state, node) {
+      const kind = node.attrs.markerKind === 'end' ? 'end' : 'start';
+      state.write(`<!-- mdset:toc:${kind} -->`);
+      state.closeBlock(node);
     },
     codeBlock(state, node) {
       const lang = node.attrs.language || '';
@@ -264,7 +327,7 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
           if (colIdx > 0) state.write(' | ');
           const textParts: string[] = [];
           cell.forEach((child) => {
-            const sub = cellSerializer.serialize(child);
+            const sub = serializerRef.current ? serializerRef.current.serialize(child) : child.textContent;
             textParts.push(sub.replace(/\|/g, '\\|').replace(/\n/g, ' ').trim());
           });
           state.write(textParts.join(' ').trim());
@@ -321,7 +384,7 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
   };
 
   const serializer = new MarkdownSerializer(nodes, marks);
-  cellSerializer = serializer;
+  serializerRef.current = serializer;
   return serializer.serialize(doc).trimEnd() + '\n';
 }
 
