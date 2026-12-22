@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "threads": [
+    {
+      "id": "c-57818b03",
+      "pageId": "p-intro",
+      "anchor": {
+        "quote": "\u65C1\u8DEF\u6279\u6CE8\u4E0D\u6C61\u67D3\u6B63\u6587",
+        "prefix": "ermaid \u4E0E\u516C\u5F0F\uFF0C\u4E0D\u62A2\u7126\u70B9\n- [x] **",
+        "suffix": "**\uFF1A\u5212\u9009\u6587\u5B57\u5373\u53EF\u6DFB\u52A0\u6279\u6CE8\uFF0C\u72EC\u7ACB\u5B58\u4E8E \u0060meta",
+        "fromOffset": 465,
+        "toOffset": 474
+      },
+      "resolved": false,
+      "orphaned": false,
+      "items": [
+        {
+          "id": "ci-a012ebec",
+          "author": "MDSet \u6307\u5357",
+          "content": "\u8FD9\u662F\u4E00\u6761\u793A\u4F8B\u65C1\u8DEF\u6279\u6CE8\uFF0C\u70B9\u51FB\u5B83\u4F1A\u81EA\u52A8\u5B9A\u4F4D\u5230\u6B63\u6587\u9AD8\u4EAE\u5904\u3002",
+          "createdAt": "2026-12-22 09:12:21"
+        }
+      ]
+    },
+    {
+      "id": "c-06e844d9",
+      "pageId": "p-1cb45866",
+      "anchor": {
+        "quote": "\u81EA\u52A8\u53CD\u5199\u9996\u9875\u76EE\u5F55\u751F\u6210",
+        "prefix": "ummary --with-headings\u0060 ",
+        "suffix": "\uFF0C\u53EF\u76F4\u63A5\u7528\u4E8E\u9A8C\u8BC1\u8DE8\u9875\u94FE\u63A5\u3001\u5D4C\u5957\u9875\u9762\u6811\u4E0E\u5065\u5EB7\u68C0\u67E5\u3002",
+        "fromOffset": 537,
+        "toOffset": 547
+      },
+      "resolved": false,
+      "orphaned": false,
+      "items": [
+        {
+          "id": "ci-19b55727",
+          "author": "\u58A8\u6865 (Agent)",
+          "content": "\u5DF2\u901A\u8FC7 mdset CLI \u5B9E\u6D4B\u9A8C\u8BC1\uFF1A\u9996\u9875\u76EE\u5F55\u951A\u5757\u540C\u6B65\u4E0E\u4E25\u683C\u5065\u5EB7\u68C0\u67E5\u5168\u7EFF\u3002",
+          "createdAt": "2026-12-22 09:12:21"
+        }
+      ]
+    }
+  ]
+}

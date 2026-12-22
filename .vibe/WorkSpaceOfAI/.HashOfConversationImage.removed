@@ -1,0 +1,10 @@
+﻿# HashOfConversationImage Feature Removed
+
+This directory has been moved to VIBE_BUFFER for privacy and security reasons.
+
+- Removal Date: 2026-11-07 21:33:18
+- Reason: Contains sensitive references to specific platforms and technical details
+- Location: VIBE_BUFFER/HashOfConversationImage_Docs/
+- Status: Available for private use, not distributed in project templates
+
+If you need this functionality, you can manually copy it from VIBE_BUFFER.

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "projectId": "c9d839520763",
+  "title": "QuickStart",
+  "theme": "modern",
+  "layoutWidth": "standard",
+  "assetsDir": "assets",
+  "pages": [
+    {
+      "id": "p-intro",
+      "title": "\u6B22\u8FCE\u4F7F\u7528",
+      "path": "pages/01_\u6B22\u8FCE\u4F7F\u7528.md"
+    },
+    {
+      "id": "p-eab2d7e3",
+      "title": "\u5FEB\u6377\u952E\u4E0E\u659C\u6760\u83DC\u5355",
+      "path": "pages/02_\u5FEB\u6377\u952E\u4E0E\u659C\u6760\u83DC\u5355.md"
+    },
+    {
+      "id": "p-1ca980d8",
+      "title": "\u65C1\u8DEF\u6279\u6CE8\u4E0E\u52A0\u5BC6\u5F52\u6863",
+      "path": "pages/03_\u65C1\u8DEF\u6279\u6CE8\u4E0E\u52A0\u5BC6\u5F52\u6863.md"
+    },
+    {
+      "id": "p-1cb45866",
+      "title": "\u66F4\u65B0\u65E5\u5FD7",
+      "path": "pages/04_\u66F4\u65B0\u65E5\u5FD7.md",
+      "children": [
+        {
+          "id": "p-f9f5b126",
+          "title": "v1.0 \u684C\u9762\u7AEF\u4E0E\u53CC\u5F15\u64CE\u57FA\u7EBF",
+          "path": "pages/04_01_v1.0_\u684C\u9762\u7AEF\u4E0E\u53CC\u5F15\u64CE\u57FA\u7EBF.md"
+        },
+        {
+          "id": "p-405228d7",
+          "title": "v1.1 Agent \u534F\u4F5C\u6865\u4E0E\u76EE\u5F55\u5F15\u64CE",
+          "path": "pages/04_02_v1.1_Agent\u534F\u4F5C\u6865\u4E0E\u76EE\u5F55\u5F15\u64CE.md"
+        }
+      ]
+    },
+    {
+      "id": "p-a6997072",
+      "title": "\u4E8C\u6B21\u5F00\u53D1",
+      "path": "pages/05_\u4E8C\u6B21\u5F00\u53D1.md"
+    },
+    {
+      "id": "p-8aa14736",
+      "title": "Skill \u4E0E\u547D\u4EE4\u884C\u6865",
+      "path": "pages/06_Skill\u4E0E\u547D\u4EE4\u884C\u6865.md"
+    }
+  ]
+}

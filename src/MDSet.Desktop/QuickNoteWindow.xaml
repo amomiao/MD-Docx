@@ -1,0 +1,25 @@
+<Window x:Class="MDSet.Desktop.QuickNoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="MDSet 快速笔记"
+        Width="420"
+        Height="520"
+        MinWidth="340"
+        MinHeight="360"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="#FFFFFF">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="1"
+                            CornerRadius="8" />
+    </shell:WindowChrome.WindowChrome>
+    <Border BorderBrush="#E1DFDD" BorderThickness="1">
+        <wv2:WebView2 x:Name="QuickNoteWebView" DefaultBackgroundColor="#FFFFFF" />
+    </Border>
+</Window>

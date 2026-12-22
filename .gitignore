@@ -1,0 +1,24 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+TestResults/
+*.trx
+*.coverage
+
+# Node / Vite frontend
+src/mdset-web/node_modules/
+src/mdset-web/dist/
+src/MDSet.Desktop/wwwroot/
+
+# Published binaries (rebuild via BuildRelease.bat or dotnet publish)
+dist/
+
+# Temp & OS files
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

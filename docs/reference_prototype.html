@@ -1,0 +1,4371 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-appearance="light" data-doc-theme="modern" data-font-preset="sans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MDSet Studio — .md文件集 桌面编辑器原型</title>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    /* =========================================================================
+       Fluent 2 Design Tokens (PRD Section 4.1 & 4.2)
+       ========================================================================= */
+    :root,
+    [data-appearance="light"] {
+      --bg-app-chrome: #F5F5F5;
+      --bg-canvas-backdrop: #F3F2F1;
+      --bg-surface-elevated: #FFFFFF;
+      --bg-hover: rgba(0, 0, 0, 0.045);
+      --bg-active: rgba(15, 108, 189, 0.1);
+      --bg-subtle-fill: #FAFAFA;
+      --border-subtle: #E1DFDD;
+      --border-divider: #D1D1D1;
+      --brand-primary: #0F6CBD;
+      --brand-hover: #115EA3;
+      --brand-soft: rgba(15, 108, 189, 0.12);
+      --text-primary: #242424;
+      --text-secondary: #616161;
+      --text-muted: #8A8886;
+      --shadow-ribbon: 0 2px 6px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.08);
+      --shadow-paper: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 1px rgba(0, 0, 0, 0.06);
+      --shadow-modal: 0 14px 36px rgba(0, 0, 0, 0.18), 0 0 1px rgba(0, 0, 0, 0.12);
+      --comment-hl: rgba(255, 212, 59, 0.34);
+      --comment-hl-active: rgba(255, 193, 7, 0.58);
+      --banner-info-bg: #EBF3FC;
+      --banner-info-border: #B4D6FA;
+      --banner-info-text: #0F548C;
+      --banner-warn-bg: #FFF4CE;
+      --banner-warn-border: #F2C94C;
+      --banner-warn-text: #795400;
+      --danger: #C42B1C;
+      --success: #107C10;
+      --ui-font: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+      --code-font: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --radius-ribbon: 8px;
+      --radius-btn: 4px;
+      --radius-card: 6px;
+      --radius-paper: 6px;
+      --doc-line-height: 1.75;
+    }
+
+    [data-appearance="sepia"] {
+      --bg-app-chrome: #EFECE6;
+      --bg-canvas-backdrop: #E9E4DA;
+      --bg-surface-elevated: #FAF7F0;
+      --bg-hover: rgba(70, 52, 24, 0.055);
+      --bg-active: rgba(15, 108, 189, 0.11);
+      --bg-subtle-fill: #F4EFE4;
+      --border-subtle: #DCD5C7;
+      --border-divider: #CFC6B4;
+      --brand-primary: #0F6CBD;
+      --brand-hover: #115EA3;
+      --brand-soft: rgba(15, 108, 189, 0.12);
+      --text-primary: #2F2A22;
+      --text-secondary: #6A6154;
+      --text-muted: #8C8273;
+      --shadow-ribbon: 0 2px 6px rgba(60, 45, 20, 0.08), 0 0 1px rgba(60, 45, 20, 0.1);
+      --shadow-paper: 0 1px 5px rgba(60, 45, 20, 0.1), 0 0 1px rgba(60, 45, 20, 0.08);
+      --shadow-modal: 0 14px 36px rgba(45, 35, 15, 0.22);
+      --comment-hl: rgba(245, 198, 60, 0.35);
+      --comment-hl-active: rgba(245, 178, 30, 0.6);
+      --banner-info-bg: #E6EFF9;
+      --banner-info-border: #B0CFE8;
+      --banner-info-text: #104E82;
+      --banner-warn-bg: #FCEEC3;
+      --banner-warn-border: #E5BC48;
+      --banner-warn-text: #6E4B00;
+      --danger: #B82719;
+      --success: #107C10;
+    }
+
+    [data-appearance="dark"] {
+      --bg-app-chrome: #1A1A1A;
+      --bg-canvas-backdrop: #141414;
+      --bg-surface-elevated: #242424;
+      --bg-hover: rgba(255, 255, 255, 0.07);
+      --bg-active: rgba(71, 158, 245, 0.18);
+      --bg-subtle-fill: #2B2B2B;
+      --border-subtle: #333333;
+      --border-divider: #3D3D3D;
+      --brand-primary: #479EF5;
+      --brand-hover: #62ABF5;
+      --brand-soft: rgba(71, 158, 245, 0.16);
+      --text-primary: #F3F3F3;
+      --text-secondary: #ADADAD;
+      --text-muted: #7F7F7F;
+      --shadow-ribbon: 0 2px 8px rgba(0, 0, 0, 0.4);
+      --shadow-paper: 0 1px 6px rgba(0, 0, 0, 0.5);
+      --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 1px rgba(255, 255, 255, 0.12);
+      --comment-hl: rgba(255, 204, 0, 0.24);
+      --comment-hl-active: rgba(255, 204, 0, 0.44);
+      --banner-info-bg: #162B40;
+      --banner-info-border: #254C73;
+      --banner-info-text: #9CCBFF;
+      --banner-warn-bg: #3A2E10;
+      --banner-warn-border: #6B5317;
+      --banner-warn-text: #F9D978;
+      --danger: #F1707B;
+      --success: #54B054;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--ui-font);
+      font-size: 12px;
+      color: var(--text-primary);
+      background: var(--bg-app-chrome);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.28); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.48); }
+
+    /* =========================================================================
+       App Shell (4-Zone Layout)
+       ========================================================================= */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-app-chrome);
+    }
+
+    /* Focus Mode */
+    body.focus-mode #ribbon-wrapper,
+    body.focus-mode #left-sidebar,
+    body.focus-mode #sidebar-resizer,
+    body.focus-mode #right-panel,
+    body.focus-mode #titlebar {
+      display: none !important;
+    }
+    #focus-exit-pill {
+      display: none;
+      position: fixed;
+      top: 12px;
+      right: 18px;
+      z-index: 60;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-ribbon);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12px;
+      gap: 6px;
+      align-items: center;
+    }
+    body.focus-mode #focus-exit-pill { display: inline-flex; }
+
+    /* [1] Title Bar (40px) */
+    #titlebar {
+      height: 40px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--bg-app-chrome);
+      gap: 12px;
+    }
+    .titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 220px;
+    }
+    .app-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: var(--brand-primary);
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: -0.5px;
+      flex-shrink: 0;
+    }
+    .project-title-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: var(--radius-btn);
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      max-width: 210px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .project-title-btn:hover { background: var(--bg-hover); }
+    .save-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 2px 7px;
+      border-radius: 99px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+    }
+    .save-status:hover { background: var(--bg-hover); }
+    .save-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+    .save-dot.dirty { background: #E3A008; }
+
+    /* Global Command & Content Search Box (Alt+Q) */
+    .search-shell {
+      position: relative;
+      flex: 1;
+      max-width: 440px;
+      min-width: 180px;
+    }
+    .search-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 28px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 0 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .search-input-wrap:focus-within {
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 2px var(--brand-soft);
+    }
+    .search-input-wrap input {
+      border: none;
+      outline: none;
+      background: transparent;
+      width: 100%;
+      font-size: 12px;
+    }
+    .search-kbd {
+      font-size: 10px;
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      padding: 1px 4px;
+      white-space: nowrap;
+    }
+    #global-search-results {
+      display: none;
+      position: absolute;
+      top: 34px;
+      left: 0;
+      right: 0;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      box-shadow: var(--shadow-modal);
+      z-index: 80;
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    #global-search-results.open { display: block; }
+    .gs-section-title {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 5px 8px 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .gs-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .gs-item:hover { background: var(--bg-hover); }
+    .gs-item-sub { font-size: 11px; color: var(--text-secondary); }
+
+    .titlebar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .tb-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .tb-btn:hover { background: var(--bg-hover); }
+    .tb-btn.primary {
+      background: var(--brand-primary);
+      border-color: var(--brand-primary);
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+    .tb-btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+    .badge-pill {
+      background: var(--brand-soft);
+      color: var(--brand-primary);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 0 5px;
+      border-radius: 99px;
+      line-height: 16px;
+    }
+
+    /* [2] Tab Bar (32px) + Floating Ribbon Card (84px) */
+    #ribbon-wrapper {
+      flex-shrink: 0;
+      background: var(--bg-app-chrome);
+      padding: 0 10px 8px;
+    }
+    #tab-bar {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .tab-list {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      overflow-x: auto;
+    }
+    .ribbon-tab {
+      position: relative;
+      height: 28px;
+      padding: 0 12px;
+      border: none;
+      background: transparent;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      transition: background 0.12s;
+    }
+    .ribbon-tab:hover { background: var(--bg-hover); }
+    .ribbon-tab.active {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .ribbon-tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: 1px;
+      left: 10px;
+      right: 10px;
+      height: 2.5px;
+      border-radius: 99px;
+      background: var(--brand-primary);
+    }
+    .ribbon-tab.file-tab {
+      color: var(--brand-primary);
+      font-weight: 600;
+    }
+    .tab-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Floating Rounded Ribbon Card */
+    #ribbon-card {
+      position: relative;
+      height: 84px;
+      background: var(--bg-surface-elevated);
+      border-radius: var(--radius-ribbon);
+      box-shadow: var(--shadow-ribbon);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: stretch;
+      padding: 6px 32px 4px 10px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      gap: 0;
+      transition: height 0.16s ease;
+    }
+    #ribbon-card.compact {
+      height: 40px;
+      padding: 4px 32px 4px 10px;
+      align-items: center;
+    }
+    #ribbon-card.compact .ribbon-group-label { display: none; }
+    #ribbon-card.compact .ribbon-group { flex-direction: row; align-items: center; }
+    #ribbon-card.compact .ribbon-btn-lg {
+      flex-direction: row;
+      height: 28px;
+      padding: 0 8px;
+      gap: 5px;
+    }
+    #ribbon-card.compact .style-card {
+      height: 28px;
+      padding: 0 8px;
+      min-width: auto;
+      flex-direction: row;
+      gap: 5px;
+    }
+    #ribbon-card.compact .style-card-preview { display: none; }
+
+    .ribbon-collapse-btn {
+      position: absolute;
+      right: 6px;
+      bottom: 5px;
+      width: 22px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+    .ribbon-collapse-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .ribbon-group {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 0 10px;
+      border-right: 1px solid var(--border-divider);
+      flex-shrink: 0;
+    }
+    .ribbon-group:first-child { padding-left: 2px; }
+    .ribbon-group:last-of-type { border-right: none; }
+    .ribbon-group-body {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+    }
+    .ribbon-group-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: center;
+      line-height: 14px;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+    .ribbon-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ribbon-row {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .r-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--text-primary);
+      font-size: 12px;
+      white-space: nowrap;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .r-btn:hover { background: var(--bg-hover); }
+    .r-btn.active {
+      background: var(--bg-active);
+      border-color: var(--brand-soft);
+      color: var(--brand-primary);
+      font-weight: 600;
+    }
+    .r-btn-icon { width: 26px; height: 24px; padding: 0; }
+    .r-btn-sm { height: 24px; padding: 0 7px; font-size: 11.5px; }
+    .ribbon-btn-lg {
+      flex-direction: column;
+      height: 54px;
+      min-width: 48px;
+      padding: 4px 7px;
+      gap: 3px;
+      font-size: 11px;
+    }
+    .r-select {
+      height: 24px;
+      padding: 0 6px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      font-size: 11.5px;
+      cursor: pointer;
+      outline: none;
+    }
+    .r-select:focus { border-color: var(--brand-primary); }
+
+    /* Global Style Gallery Cards (Replaces Word Styles) */
+    .style-gallery {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .style-card {
+      height: 54px;
+      min-width: 78px;
+      padding: 5px 8px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle-fill);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      transition: border-color 0.12s, box-shadow 0.12s, transform 0.1s;
+    }
+    .style-card:hover { border-color: var(--brand-primary); }
+    .style-card.active {
+      border: 1.5px solid var(--brand-primary);
+      box-shadow: 0 0 0 2px var(--brand-soft);
+      background: var(--bg-surface-elevated);
+    }
+    .style-card-preview {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .style-card-name {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .style-card[data-preview="modern"] .style-card-preview { color: #0F6CBD; font-family: var(--ui-font); }
+    .style-card[data-preview="academic"] .style-card-preview { color: #2B2B2B; font-family: Georgia, "Songti SC", serif; }
+    .style-card[data-preview="tech"] .style-card-preview { color: #059669; font-family: var(--code-font); }
+    .style-card[data-preview="dark"] { background: #1E1E1E; border-color: #3A3A3A; }
+    .style-card[data-preview="dark"] .style-card-preview { color: #60A5FA; }
+    .style-card[data-preview="dark"] .style-card-name { color: #B5B5B5; }
+
+    /* Popover menus (Table grid, Callout, Code lang, etc.) */
+    .popover-anchor { position: relative; }
+    .popover-menu {
+      display: none;
+      position: fixed;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      box-shadow: var(--shadow-modal);
+      padding: 8px;
+      z-index: 95;
+      min-width: 170px;
+    }
+    .popover-menu.open { display: block; }
+    .menu-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      text-align: left;
+    }
+    .menu-item:hover { background: var(--bg-hover); }
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 20px);
+      gap: 3px;
+      margin-top: 6px;
+    }
+    .table-cell-pick {
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      cursor: pointer;
+      background: var(--bg-subtle-fill);
+    }
+    .table-cell-pick.hl {
+      background: var(--brand-soft);
+      border-color: var(--brand-primary);
+    }
+
+    /* =========================================================================
+       [3] Main Workspace (Left Sidebar + Center Canvas + Right Panel)
+       ========================================================================= */
+    #workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      background: var(--bg-canvas-backdrop);
+      border-top: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    /* Left Navigation Sidebar */
+    #left-sidebar {
+      width: 268px;
+      min-width: 240px;
+      max-width: 360px;
+      flex-shrink: 0;
+      background: var(--bg-surface-elevated);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #left-sidebar.hidden { display: none; }
+    #sidebar-resizer {
+      width: 4px;
+      cursor: col-resize;
+      background: transparent;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    #sidebar-resizer:hover, #sidebar-resizer.dragging { background: var(--brand-primary); }
+    #sidebar-resizer.hidden { display: none; }
+
+    .sidebar-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 8px 0;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .sidebar-tab {
+      flex: 1;
+      padding: 6px 4px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+      font-weight: 500;
+    }
+    .sidebar-tab.active {
+      color: var(--brand-primary);
+      border-bottom-color: var(--brand-primary);
+      font-weight: 600;
+    }
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .sidebar-section-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 6px 6px 4px;
+    }
+    .tree-node {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12.5px;
+      border: 1px solid transparent;
+      transition: background 0.1s;
+    }
+    .tree-node:hover { background: var(--bg-hover); }
+    .tree-node.active {
+      background: var(--bg-active);
+      color: var(--brand-primary);
+      font-weight: 600;
+    }
+    .tree-node.missing {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .tree-node.drag-over {
+      border-color: var(--brand-primary);
+      background: var(--brand-soft);
+    }
+    .tree-node-title {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tree-node-actions {
+      display: none;
+      gap: 2px;
+    }
+    .tree-node:hover .tree-node-actions { display: flex; }
+    .mini-icon-btn {
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: transparent;
+      border-radius: 3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+    .mini-icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .unfiled-box {
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+    .outline-item {
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .outline-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* Center Canvas Area */
+    #canvas-container {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Contextual Top Banners (Read-Only & Conflict) */
+    .context-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      font-size: 12px;
+      border-bottom: 1px solid;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .context-banner.show { display: flex; }
+    .context-banner.info {
+      background: var(--banner-info-bg);
+      border-color: var(--banner-info-border);
+      color: var(--banner-info-text);
+    }
+    .context-banner.warn {
+      background: var(--banner-warn-bg);
+      border-color: var(--banner-warn-border);
+      color: var(--banner-warn-text);
+    }
+    .banner-left { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    .banner-actions { display: flex; align-items: center; gap: 6px; }
+    .banner-btn {
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      cursor: pointer;
+      border: 1px solid currentColor;
+      background: transparent;
+      font-weight: 600;
+    }
+    .banner-btn.solid {
+      background: var(--brand-primary);
+      border-color: var(--brand-primary);
+      color: #FFF;
+    }
+
+    /* Inline Find & Replace Bar */
+    #find-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: var(--bg-surface-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    #find-bar.open { display: flex; }
+    .find-input {
+      height: 26px;
+      padding: 0 8px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      background: var(--bg-subtle-fill);
+      font-size: 12px;
+      width: 165px;
+      outline: none;
+    }
+    .find-input:focus { border-color: var(--brand-primary); }
+
+    /* Fluid Scroll Area */
+    #canvas-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: auto;
+      padding: 24px 28px 60px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    #canvas-scroll.full-width {
+      padding: 0;
+    }
+
+    /* Fluid Paper Card (Infinite Height, NO A4 breaks!) */
+    #paper-host {
+      width: 100%;
+      max-width: 920px;
+      min-height: calc(100% - 10px);
+      background: var(--bg-surface-elevated);
+      border-radius: var(--radius-paper);
+      box-shadow: var(--shadow-paper);
+      border: 1px solid var(--border-subtle);
+      transition: max-width 0.2s ease, border-radius 0.2s ease;
+      transform-origin: top center;
+    }
+    #paper-host.width-narrow { max-width: 720px; }
+    #paper-host.width-standard { max-width: 920px; }
+    #paper-host.width-full {
+      max-width: 100%;
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      box-shadow: none;
+    }
+
+    .paper-header-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 44px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .paper-path-badge {
+      font-family: var(--code-font);
+      background: var(--bg-subtle-fill);
+      border: 1px solid var(--border-subtle);
+      padding: 2px 7px;
+      border-radius: 4px;
+      color: var(--text-secondary);
+    }
+
+    /* Split / Source / WYSIWYG Views */
+    #editor-panes {
+      display: flex;
+      width: 100%;
+      min-height: 580px;
+    }
+    #source-pane {
+      display: none;
+      flex: 1;
+      min-width: 0;
+      border-right: 1px solid var(--border-subtle);
+      background: var(--bg-subtle-fill);
+    }
+    .source-wrap {
+      display: flex;
+      width: 100%;
+      min-height: 580px;
+    }
+    #line-numbers {
+      width: 44px;
+      padding: 22px 8px;
+      text-align: right;
+      font-family: var(--code-font);
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text-muted);
+      background: rgba(128, 128, 128, 0.05);
+      border-right: 1px solid var(--border-subtle);
+      user-select: none;
+      flex-shrink: 0;
+      white-space: pre;
+    }
+    #markdown-textarea {
+      flex: 1;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 22px 20px;
+      background: transparent;
+      font-family: var(--code-font);
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: var(--text-primary);
+      user-select: text;
+      min-height: 600px;
+      overflow: hidden;
+    }
+
+    #wysiwyg-pane {
+      flex: 1;
+      min-width: 0;
+      padding: 32px 44px 64px;
+      user-select: text;
+    }
+
+    /* =========================================================================
+       Document Global CSS Themes (PRD Principle 2: Style Separated from Content)
+       ========================================================================= */
+    .md-prose {
+      font-size: 15.5px;
+      line-height: var(--doc-line-height);
+      color: var(--text-primary);
+      outline: none;
+    }
+    [data-font-preset="sans"] .md-prose { font-family: var(--ui-font); }
+    [data-font-preset="serif"] .md-prose { font-family: Georgia, "Noto Serif SC", "Songti SC", serif; }
+    [data-font-preset="mono"] .md-prose { font-family: var(--code-font); font-size: 14px; }
+
+    .md-prose h1 { font-size: 2em; font-weight: 700; margin: 0 0 0.65em; line-height: 1.3; padding-bottom: 0.3em; border-bottom: 1px solid var(--border-subtle); }
+    .md-prose h2 { font-size: 1.45em; font-weight: 600; margin: 1.4em 0 0.55em; line-height: 1.35; }
+    .md-prose h3 { font-size: 1.18em; font-weight: 600; margin: 1.2em 0 0.45em; }
+    .md-prose p { margin: 0 0 0.9em; }
+    .md-prose ul, .md-prose ol { margin: 0 0 1em 1.5em; }
+    .md-prose li { margin-bottom: 0.35em; }
+    .md-prose blockquote {
+      margin: 1em 0;
+      padding: 8px 16px;
+      border-left: 3.5px solid var(--brand-primary);
+      background: var(--bg-subtle-fill);
+      color: var(--text-secondary);
+      border-radius: 0 5px 5px 0;
+    }
+    .md-prose code {
+      font-family: var(--code-font);
+      font-size: 0.88em;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(128, 128, 128, 0.13);
+    }
+    .md-prose pre {
+      margin: 1em 0;
+      padding: 14px 16px;
+      border-radius: 6px;
+      background: #1E1E1E;
+      color: #E5E7EB;
+      overflow-x: auto;
+      position: relative;
+      font-family: var(--code-font);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .md-prose pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+    .code-lang-tag {
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: #9CA3AF;
+      font-family: var(--ui-font);
+    }
+    .md-prose table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.1em 0;
+      font-size: 13.5px;
+    }
+    .md-prose th, .md-prose td {
+      border: 1px solid var(--border-subtle);
+      padding: 8px 11px;
+      text-align: left;
+    }
+    .md-prose th { background: var(--bg-subtle-fill); font-weight: 600; }
+    .md-prose hr { border: none; border-top: 1px solid var(--border-subtle); margin: 1.5em 0; }
+    .md-prose mark { background: #FFF3A3; color: #242424; padding: 0 3px; border-radius: 2px; }
+    .md-prose a { color: var(--brand-primary); text-decoration: none; border-bottom: 1px solid transparent; }
+    .md-prose a:hover { border-bottom-color: var(--brand-primary); }
+    .md-prose img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      display: block;
+      margin: 12px 0;
+    }
+
+    /* Callouts */
+    .md-callout {
+      margin: 1em 0;
+      padding: 12px 15px;
+      border-radius: 6px;
+      border-left: 4px solid;
+      font-size: 14px;
+    }
+    .md-callout-title { font-weight: 700; margin-bottom: 4px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .md-callout.info { background: rgba(15, 108, 189, 0.08); border-color: #0F6CBD; }
+    .md-callout.tip { background: rgba(16, 124, 16, 0.08); border-color: #107C10; }
+    .md-callout.warning { background: rgba(234, 179, 8, 0.12); border-color: #CA8A04; }
+    .md-callout.danger { background: rgba(196, 43, 28, 0.09); border-color: #C42B1C; }
+
+    /* Mermaid & LaTeX Styled Blocks */
+    .md-mermaid-box {
+      margin: 1em 0;
+      padding: 14px 16px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      background: var(--bg-subtle-fill);
+    }
+    .md-mermaid-hdr {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .md-latex-block {
+      margin: 1em 0;
+      padding: 14px 18px;
+      border-radius: 6px;
+      background: var(--bg-subtle-fill);
+      border: 1px solid var(--border-subtle);
+      text-align: center;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17px;
+      font-style: italic;
+    }
+
+    /* Comment Decoration Highlight */
+    .comment-mark {
+      background: var(--comment-hl);
+      border-bottom: 2px solid #EAB308;
+      border-radius: 2px;
+      cursor: pointer;
+      padding: 0 1px;
+      transition: background 0.15s;
+    }
+    .comment-mark.active, .comment-mark:hover {
+      background: var(--comment-hl-active);
+    }
+
+    /* Global Style Variants */
+    [data-doc-theme="academic"] .md-prose {
+      font-family: Georgia, "Noto Serif SC", "Songti SC", serif;
+    }
+    [data-doc-theme="academic"] .md-prose h1 {
+      text-align: center;
+      border-bottom: 2px double var(--border-divider);
+      letter-spacing: 0.5px;
+    }
+    [data-doc-theme="academic"] .md-prose h2 {
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 3px;
+    }
+    [data-doc-theme="tech"] .md-prose h1,
+    [data-doc-theme="tech"] .md-prose h2 {
+      color: #0F766E;
+    }
+    [data-appearance="dark"][data-doc-theme="tech"] .md-prose h1,
+    [data-appearance="dark"][data-doc-theme="tech"] .md-prose h2 {
+      color: #2DD4BF;
+    }
+    [data-doc-theme="tech"] .md-prose blockquote {
+      border-left-color: #0D9488;
+      font-family: var(--code-font);
+      font-size: 13.5px;
+    }
+    [data-doc-theme="dark"] #paper-host {
+      background: #1C1F26;
+      color: #E6EDF3;
+      border-color: #30363D;
+    }
+    [data-doc-theme="dark"] .md-prose { color: #E6EDF3; }
+    [data-doc-theme="dark"] .md-prose h1 { color: #58A6FF; border-bottom-color: #30363D; }
+    [data-doc-theme="dark"] .md-prose h2 { color: #79C0FF; }
+    [data-doc-theme="dark"] .md-prose blockquote { background: #262C36; color: #B1BAC4; }
+    [data-doc-theme="dark"] .md-prose th { background: #262C36; }
+    [data-doc-theme="dark"] .md-prose td, [data-doc-theme="dark"] .md-prose th { border-color: #30363D; }
+
+    /* Selection Floating Comment Pill */
+    #selection-comment-pill {
+      display: none;
+      position: fixed;
+      z-index: 85;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-modal);
+      border-radius: 6px;
+      padding: 4px 8px;
+      gap: 6px;
+      align-items: center;
+    }
+    #selection-comment-pill.show { display: inline-flex; }
+
+    /* Missing Page Empty State */
+    .missing-page-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    /* Right Sidecar Panel (300px) */
+    #right-panel {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--bg-surface-elevated);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #right-panel.hidden { display: none; }
+    .right-panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .comment-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px;
+      background: var(--bg-subtle-fill);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .comment-card.active {
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 2px var(--brand-soft);
+      background: var(--bg-surface-elevated);
+    }
+    .comment-card.resolved { opacity: 0.65; }
+    .comment-quote {
+      font-size: 11px;
+      color: var(--text-secondary);
+      border-left: 2.5px solid #EAB308;
+      padding-left: 7px;
+      margin-bottom: 7px;
+      font-style: italic;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .comment-tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .comment-tag.orphan { background: rgba(234, 179, 8, 0.2); color: #9A6700; }
+    .comment-tag.resolved { background: rgba(16, 124, 16, 0.15); color: var(--success); }
+    .comment-msg { margin-bottom: 7px; }
+    .comment-msg-hdr {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+    .comment-msg-body { font-size: 12.5px; line-height: 1.45; user-select: text; }
+    .comment-reply-row {
+      display: flex;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .comment-reply-input {
+      flex: 1;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      font-size: 11.5px;
+      outline: none;
+    }
+    .comment-reply-input:focus { border-color: var(--brand-primary); }
+
+    .asset-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px;
+      background: var(--bg-subtle-fill);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .asset-thumb {
+      width: 100%;
+      height: 76px;
+      object-fit: contain;
+      background: var(--bg-surface-elevated);
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      padding: 4px;
+    }
+    .asset-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .asset-name {
+      font-family: var(--code-font);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .status-chip {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-chip.ok { background: rgba(16, 124, 16, 0.14); color: var(--success); }
+    .status-chip.orphan { background: rgba(196, 43, 28, 0.14); color: var(--danger); }
+
+    /* =========================================================================
+       [4] Bottom Status Bar (26px)
+       ========================================================================= */
+    #statusbar {
+      height: 26px;
+      flex-shrink: 0;
+      background: var(--bg-app-chrome);
+      border-top: 1px solid var(--border-subtle);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      gap: 10px;
+    }
+    .sb-group { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+    .sb-btn {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sb-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .sb-btn.active { color: var(--brand-primary); font-weight: 600; background: var(--brand-soft); }
+    .zoom-slider { width: 78px; accent-color: var(--brand-primary); cursor: pointer; }
+
+    /* =========================================================================
+       Backstage Fullscreen Drawer (File Tab - Milestone 3)
+       ========================================================================= */
+    #backstage-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg-app-chrome);
+      flex-direction: row;
+    }
+    #backstage-overlay.open { display: flex; }
+    .bs-nav {
+      width: 220px;
+      background: var(--brand-primary);
+      color: #FFFFFF;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .bs-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFF;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .bs-back-btn:hover { background: rgba(255, 255, 255, 0.24); }
+    .bs-nav-item {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.9);
+      padding: 9px 12px;
+      border-radius: 5px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .bs-nav-item:hover, .bs-nav-item.active {
+      background: rgba(255, 255, 255, 0.2);
+      color: #FFF;
+      font-weight: 600;
+    }
+    .bs-main {
+      flex: 1;
+      padding: 28px 36px;
+      overflow-y: auto;
+      background: var(--bg-canvas-backdrop);
+    }
+    .bs-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .bs-card {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 16px;
+      cursor: pointer;
+      box-shadow: var(--shadow-paper);
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .bs-card:hover { border-color: var(--brand-primary); transform: translateY(-1px); }
+    .bs-card h4 { font-size: 14px; margin-bottom: 5px; }
+    .bs-card p { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+
+    /* =========================================================================
+       Modals & Toasts
+       ========================================================================= */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(0, 0, 0, 0.42);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      box-shadow: var(--shadow-modal);
+      overflow: hidden;
+      animation: modalIn 0.14s ease-out;
+    }
+    .modal-box.wide { max-width: 680px; }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.34s ease; }
+
+    .modal-hdr {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-hdr h3 { font-size: 15px; font-weight: 600; }
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .modal-ftr {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--bg-subtle-fill);
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat-tile {
+      background: var(--bg-subtle-fill);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-tile-val { font-size: 18px; font-weight: 700; color: var(--brand-primary); }
+    .stat-tile-lbl { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-field label { font-size: 12px; font-weight: 500; }
+    .form-input {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--brand-primary); }
+    .error-inline {
+      color: var(--danger);
+      font-size: 11.5px;
+      font-weight: 500;
+      display: none;
+    }
+    .error-inline.show { display: block; }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .diff-col {
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .diff-col-hdr {
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--bg-subtle-fill);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .diff-pre {
+      padding: 10px;
+      font-family: var(--code-font);
+      font-size: 11.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      max-height: 280px;
+      overflow-y: auto;
+      user-select: text;
+    }
+
+    #toast-host {
+      position: fixed;
+      bottom: 36px;
+      right: 18px;
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .toast-item {
+      background: #242424;
+      color: #FFF;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      box-shadow: var(--shadow-modal);
+      animation: modalIn 0.15s ease;
+    }
+    [data-appearance="dark"] .toast-item { background: #383838; border: 1px solid #4A4A4A; }
+
+    /* Responsive adjustments for narrow Canvas panels */
+    @media (max-width: 960px) {
+      #left-sidebar { width: 220px; min-width: 190px; }
+      #right-panel { width: 250px; }
+      #wysiwyg-pane { padding: 24px 24px 48px; }
+      .paper-header-meta { padding: 10px 24px 8px; }
+    }
+    @media (max-width: 720px) {
+      .titlebar-left { min-width: auto; }
+      .search-shell { display: none; }
+      #right-panel { position: fixed; right: 0; top: 156px; bottom: 26px; z-index: 50; box-shadow: var(--shadow-modal); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Exit Focus Mode Pill -->
+    <button id="focus-exit-pill" type="button" title="退出专注模式 (Esc)">
+      <i data-lucide="minimize-2" style="width:14px;height:14px;"></i> 退出沉浸专注模式 (Esc)
+    </button>
+
+    <!-- [1] Top Title Bar (40px) -->
+    <header id="titlebar">
+      <div class="titlebar-left">
+        <div class="app-logo" title="MDSet Studio">MD</div>
+        <button id="project-title-btn" class="project-title-btn" type="button" title="点击打开文件后台">
+          <span id="project-title-text">MDSet Studio 架构手册</span>
+        </button>
+        <button id="save-status-btn" class="save-status" type="button" title="点击立即保存 (Ctrl+S)">
+          <span id="save-dot" class="save-dot"></span>
+          <span id="save-status-label">已保存</span>
+        </button>
+      </div>
+
+      <div class="search-shell">
+        <div class="search-input-wrap">
+          <i data-lucide="search" style="width:14px;height:14px;color:var(--text-muted);flex-shrink:0;"></i>
+          <input id="global-search-input" type="text" placeholder="搜索命令、页面或正文内容..." autocomplete="off" />
+          <span class="search-kbd">Alt+Q</span>
+        </div>
+        <div id="global-search-results"></div>
+      </div>
+
+      <div class="titlebar-right">
+        <button id="tb-comments-btn" class="tb-btn" type="button" title="展开/收起旁路批注面板">
+          <i data-lucide="message-square-text" style="width:14px;height:14px;"></i>
+          <span>批注</span>
+          <span id="tb-comments-badge" class="badge-pill">2</span>
+        </button>
+        <div class="popover-anchor">
+          <button id="tb-mode-btn" class="tb-btn" type="button">
+            <i data-lucide="columns-2" style="width:14px;height:14px;"></i>
+            <span id="tb-mode-label">所见即所得</span>
+            <i data-lucide="chevron-down" style="width:12px;height:12px;"></i>
+          </button>
+        </div>
+        <button id="tb-export-btn" class="tb-btn primary" type="button">
+          <i data-lucide="package" style="width:14px;height:14px;"></i>
+          <span>导出包</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- [2] Tab Navigation Bar + Floating Rounded Ribbon Card -->
+    <section id="ribbon-wrapper">
+      <div id="tab-bar">
+        <nav class="tab-list" id="ribbon-tabs">
+          <button class="ribbon-tab file-tab" data-tab="file" type="button">文件</button>
+          <button class="ribbon-tab active" data-tab="home" type="button">开始</button>
+          <button class="ribbon-tab" data-tab="insert" type="button">插入</button>
+          <button class="ribbon-tab" data-tab="layout" type="button">布局</button>
+          <button class="ribbon-tab" data-tab="reference" type="button">引用</button>
+          <button class="ribbon-tab" data-tab="review" type="button">审阅</button>
+          <button class="ribbon-tab" data-tab="view" type="button">视图</button>
+        </nav>
+        <div class="tab-bar-right">
+          <button id="quick-theme-toggle" class="r-btn r-btn-icon" type="button" title="快速切换浅色/暗黑模式">
+            <i data-lucide="moon" style="width:14px;height:14px;"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="ribbon-card">
+        <!-- Populated dynamically by renderRibbon() -->
+        <button id="ribbon-collapse-btn" class="ribbon-collapse-btn" type="button" title="折叠/展开功能区">
+          <i data-lucide="chevron-up" style="width:14px;height:14px;"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- [3] Main Workspace -->
+    <main id="workspace">
+      <!-- Left Sidebar -->
+      <aside id="left-sidebar">
+        <div class="sidebar-tabs">
+          <button class="sidebar-tab active" data-sidebar-tab="tree" type="button">页面树</button>
+          <button class="sidebar-tab" data-sidebar-tab="outline" type="button">当前页大纲</button>
+        </div>
+        <div class="sidebar-content" id="sidebar-content"></div>
+      </aside>
+      <div id="sidebar-resizer" title="拖拽调整侧边栏宽度"></div>
+
+      <!-- Center Fluid Document Canvas -->
+      <section id="canvas-container">
+        <!-- Read-only Preview Banner (Blue) -->
+        <div id="readonly-banner" class="context-banner info">
+          <div class="banner-left">
+            <i data-lucide="eye" style="width:15px;height:15px;"></i>
+            <span>当前正以 <strong>只读预览模式</strong> 打开临时归档包 <code>MyBook_Release.mdset.zip</code>（不可直接修改）</span>
+          </div>
+          <div class="banner-actions">
+            <button id="btn-restore-from-preview" class="banner-btn solid" type="button">恢复到本地工作目录并编辑</button>
+            <button id="btn-close-preview" class="banner-btn" type="button">退出预览</button>
+          </div>
+        </div>
+
+        <!-- External File Conflict Banner (Amber) -->
+        <div id="conflict-banner" class="context-banner warn">
+          <div class="banner-left">
+            <i data-lucide="alert-triangle" style="width:15px;height:15px;"></i>
+            <span id="conflict-banner-msg">磁盘文件已被外部编辑器修改，且当前页存在未保存内容。</span>
+          </div>
+          <div class="banner-actions">
+            <button id="btn-conflict-disk" class="banner-btn solid" type="button">加载磁盘新版</button>
+            <button id="btn-conflict-keep" class="banner-btn" type="button">保留我的修改</button>
+            <button id="btn-conflict-diff" class="banner-btn" type="button">查看 Diff</button>
+          </div>
+        </div>
+
+        <!-- Inline Find & Replace Bar -->
+        <div id="find-bar">
+          <input id="find-input" class="find-input" type="text" placeholder="查找本页文本..." />
+          <input id="replace-input" class="find-input" type="text" placeholder="替换为..." />
+          <span id="find-count" style="font-size:11px;color:var(--text-secondary);min-width:54px;">0 处匹配</span>
+          <button id="btn-replace-one" class="r-btn r-btn-sm" type="button" style="border:1px solid var(--border-subtle);">替换下一处</button>
+          <button id="btn-replace-all" class="r-btn r-btn-sm" type="button" style="border:1px solid var(--border-subtle);">全部替换</button>
+          <button id="btn-find-close" class="mini-icon-btn" type="button" title="关闭"><i data-lucide="x" style="width:14px;height:14px;"></i></button>
+        </div>
+
+        <div id="canvas-scroll">
+          <div id="paper-host" class="width-standard">
+            <div class="paper-header-meta">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="paper-path-badge" class="paper-path-badge">pages/intro.md</span>
+                <span id="paper-mode-hint">纯净 Markdown 流式画布 · 无 A4 物理分页</span>
+              </div>
+              <span id="paper-theme-badge">样式：现代简约</span>
+            </div>
+
+            <div id="editor-panes">
+              <div id="source-pane">
+                <div class="source-wrap">
+                  <div id="line-numbers">1</div>
+                  <textarea id="markdown-textarea" spellcheck="false" placeholder="在此输入标准 Markdown 正文..."></textarea>
+                </div>
+              </div>
+              <div id="wysiwyg-pane">
+                <article id="wysiwyg-article" class="md-prose"></article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidecar Panel -->
+      <aside id="right-panel">
+        <div class="sidebar-tabs">
+          <button class="sidebar-tab active" data-right-tab="comments" type="button">审阅批注</button>
+          <button class="sidebar-tab" data-right-tab="assets" type="button">资源检查</button>
+          <button class="sidebar-tab" data-right-tab="backlinks" type="button">反向链接</button>
+        </div>
+        <div class="right-panel-body" id="right-panel-body"></div>
+      </aside>
+    </main>
+
+    <!-- [4] Bottom Status Bar (26px) -->
+    <footer id="statusbar">
+      <div class="sb-group">
+        <span id="sb-page-pos">第 1 页，共 4 页</span>
+        <span>|</span>
+        <span id="sb-word-count">本页 0 字 / 整集 0 字</span>
+        <span>|</span>
+        <button id="sb-watcher-btn" class="sb-btn" type="button" title="点击模拟外部编辑器修改当前磁盘文件（测试冲突横幅）">
+          <span style="width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block;"></span>
+          <span>磁盘监听正常</span>
+        </button>
+      </div>
+      <div class="sb-group">
+        <div style="display:inline-flex;gap:2px;">
+          <button class="sb-btn active" data-sb-mode="wysiwyg" type="button">所见</button>
+          <button class="sb-btn" data-sb-mode="source" type="button">源码</button>
+          <button class="sb-btn" data-sb-mode="split" type="button">分栏</button>
+        </div>
+        <span>|</span>
+        <button id="sb-zoom-out" class="sb-btn" type="button" title="缩小">−</button>
+        <input id="sb-zoom-slider" class="zoom-slider" type="range" min="75" max="150" step="5" value="100" />
+        <button id="sb-zoom-in" class="sb-btn" type="button" title="放大">+</button>
+        <button id="sb-zoom-reset" class="sb-btn" type="button" title="点击重置为 100%">100%</button>
+        <span>|</span>
+        <button id="sb-width-cycle" class="sb-btn" type="button" title="切换画布栏宽">标准栏宽</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Selection Floating Comment Pill -->
+  <div id="selection-comment-pill">
+    <button id="btn-add-selection-comment" class="r-btn r-btn-sm" type="button" style="color:var(--brand-primary);font-weight:600;">
+      <i data-lucide="message-square-plus" style="width:13px;height:13px;"></i> 添加旁路批注
+    </button>
+  </div>
+
+  <!-- Hidden File Input for Local Image Hosting -->
+  <input id="hidden-image-input" type="file" accept="image/*" style="display:none;" />
+
+  <!-- Popover Container (Shared) -->
+  <div id="shared-popover" class="popover-menu"></div>
+
+  <!-- Backstage Overlay (File Tab) -->
+  <div id="backstage-overlay">
+    <nav class="bs-nav">
+      <button id="bs-close-btn" class="bs-back-btn" type="button">
+        <i data-lucide="arrow-left" style="width:15px;height:15px;"></i> 返回编辑画布
+      </button>
+      <button class="bs-nav-item active" data-bs-view="home" type="button"><i data-lucide="folder-open" style="width:15px;height:15px;"></i> 工作区与最近</button>
+      <button class="bs-nav-item" data-bs-view="export" type="button"><i data-lucide="package" style="width:15px;height:15px;"></i> 导出分发包</button>
+      <button class="bs-nav-item" data-bs-view="restore" type="button"><i data-lucide="archive-restore" style="width:15px;height:15px;"></i> 导入/恢复归档包</button>
+      <button class="bs-nav-item" data-bs-view="health" type="button"><i data-lucide="heart-pulse" style="width:15px;height:15px;"></i> 文档集健康维护</button>
+    </nav>
+    <div class="bs-main" id="bs-main"></div>
+  </div>
+
+  <!-- Export Archive Modal (*.mdset.zip) -->
+  <div id="export-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>导出分发包 (*.mdset.zip)</h3>
+        <button class="mini-icon-btn" data-close-modal="export-modal" type="button"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="stat-row">
+          <div class="stat-tile"><div class="stat-tile-val" id="exp-page-cnt">0</div><div class="stat-tile-lbl">正式页面 (.md)</div></div>
+          <div class="stat-tile"><div class="stat-tile-val" id="exp-asset-cnt">0</div><div class="stat-tile-lbl">有效托管图片</div></div>
+          <div class="stat-tile"><div class="stat-tile-val" id="exp-orphan-cnt" style="color:var(--danger);">0</div><div class="stat-tile-lbl">未引用孤儿图片</div></div>
+        </div>
+        <div class="form-field">
+          <label for="exp-filename">目标归档文件名</label>
+          <input id="exp-filename" class="form-input" type="text" value="MDSet_Studio_Docs.mdset.zip" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;">
+          <input id="exp-exclude-orphans" type="checkbox" checked />
+          <span>自动剔除未被引用的孤儿图片（默认排除 <code>workspace.local.json</code> 与 <code>.git/</code>）</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;">
+          <input id="exp-encrypt-toggle" type="checkbox" />
+          <span>启用密码加密（PBKDF2 + AES-256-GCM）</span>
+        </label>
+        <div id="exp-password-wrap" class="form-field" style="display:none;">
+          <label for="exp-password">归档加密口令</label>
+          <input id="exp-password" class="form-input" type="password" placeholder="请输入至少 6 位口令..." />
+        </div>
+        <div style="font-size:11px;color:var(--text-secondary);background:var(--bg-subtle-fill);padding:8px 10px;border-radius:5px;border:1px solid var(--border-subtle);">
+          压缩策略：媒体资产使用 <code>NoCompression</code>（零耗时整合），<code>.md</code> / <code>.json</code> 使用 <code>Fastest</code>。
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="tb-btn" data-close-modal="export-modal" type="button">取消</button>
+        <button id="btn-confirm-export" class="tb-btn primary" type="button">开始打包并下载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Decrypt & Restore Archive Modal -->
+  <div id="restore-modal" class="modal-backdrop">
+    <div class="modal-box" id="restore-modal-box">
+      <div class="modal-hdr">
+        <h3>导入 / 恢复归档包 (*.mdset.zip)</h3>
+        <button class="mini-icon-btn" data-close-modal="restore-modal" type="button"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:12px;color:var(--text-secondary);">
+          检测到加密归档包 <code>MyBook_Release.mdset.zip</code>（已通过 Zip Slip 路径穿越校验）。
+        </div>
+        <div class="form-field">
+          <label for="restore-dir">恢复目标父目录（将新建独立子目录）</label>
+          <input id="restore-dir" class="form-input" type="text" value="D:/Workspaces/Restored_MDSet/" />
+        </div>
+        <div class="form-field">
+          <label for="restore-pwd">归档解密口令 <span style="color:var(--text-muted);font-weight:400;">(演示口令: mdset2026)</span></label>
+          <input id="restore-pwd" class="form-input" type="password" placeholder="请输入解密口令..." />
+          <div id="restore-pwd-error" class="error-inline">口令错误，AES-256-GCM 校验失败，请重试。</div>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button id="btn-open-readonly" class="tb-btn" type="button">临时只读预览</button>
+        <button id="btn-confirm-restore" class="tb-btn primary" type="button">解密并恢复到本地目录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diff Viewer Modal (External Conflict) -->
+  <div id="diff-modal" class="modal-backdrop">
+    <div class="modal-box wide">
+      <div class="modal-hdr">
+        <h3>外部磁盘变动对比 (Diff)</h3>
+        <button class="mini-icon-btn" data-close-modal="diff-modal" type="button"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="diff-grid">
+          <div class="diff-col">
+            <div class="diff-col-hdr">当前内存中的未保存修改</div>
+            <pre id="diff-local" class="diff-pre"></pre>
+          </div>
+          <div class="diff-col">
+            <div class="diff-col-hdr" style="color:var(--brand-primary);">磁盘最新版本（外部修改）</div>
+            <pre id="diff-disk" class="diff-pre"></pre>
+          </div>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button id="diff-keep-btn" class="tb-btn" type="button">保留我的修改</button>
+        <button id="diff-load-btn" class="tb-btn primary" type="button">采纳磁盘新版</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Info / Stats / Global Replace Modal -->
+  <div id="info-modal" class="modal-backdrop">
+    <div class="modal-box wide">
+      <div class="modal-hdr">
+        <h3 id="info-modal-title">信息</h3>
+        <button class="mini-icon-btn" data-close-modal="info-modal" type="button"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+      </div>
+      <div class="modal-body" id="info-modal-body"></div>
+      <div class="modal-ftr" id="info-modal-ftr">
+        <button class="tb-btn primary" data-close-modal="info-modal" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-host"></div>
+
+  <script>
+    /* =========================================================================
+       Mock SVG Assets (Hosted via virtual mdset://assets/... protocol)
+       ========================================================================= */
+    function makeSvgDataUri(svgStr) {
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr.trim());
+    }
+
+    const MOCK_ASSETS_STORE = {
+      "assets/8f3a1c_architecture.svg": {
+        sizeBytes: 18420,
+        previewUrl: makeSvgDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 210" width="680" height="210">
+            <rect width="680" height="210" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="24" y="32" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#0F172A">MDSet Studio 双态存储与混合宿主架构</text>
+            <rect x="24" y="54" width="185" height="122" rx="8" fill="#EFF6FF" stroke="#0F6CBD" stroke-width="1.5"/>
+            <text x="40" y="80" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0F6CBD">Web 前端 (Fluent 2)</text>
+            <text x="40" y="102" font-family="Segoe UI, sans-serif" font-size="11" fill="#334155">• 悬浮 Ribbon + 四区布局</text>
+            <text x="40" y="122" font-family="Segoe UI, sans-serif" font-size="11" fill="#334155">• 流式 Markdown 画布</text>
+            <text x="40" y="142" font-family="Segoe UI, sans-serif" font-size="11" fill="#334155">• Decoration 旁路批注</text>
+            <line x1="209" y1="115" x2="255" y2="115" stroke="#0F6CBD" stroke-width="2" stroke-dasharray="4 3"/>
+            <polygon points="255,110 265,115 255,120" fill="#0F6CBD"/>
+            <rect x="268" y="54" width="175" height="122" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
+            <text x="284" y="80" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#1E293B">IWorkspaceBridge</text>
+            <text x="284" y="102" font-family="Consolas, monospace" font-size="10.5" fill="#475569">mdset://assets/...</text>
+            <text x="284" y="122" font-family="Segoe UI, sans-serif" font-size="11" fill="#334155">• C# Photino / WebView2</text>
+            <text x="284" y="142" font-family="Segoe UI, sans-serif" font-size="11" fill="#334155">• FileSystemWatcher 监听</text>
+            <line x1="443" y1="115" x2="485" y2="115" stroke="#0F766E" stroke-width="2"/>
+            <polygon points="485,110 495,115 485,120" fill="#0F766E"/>
+            <rect x="498" y="54" width="158" height="122" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.5"/>
+            <text x="512" y="80" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0F766E">本地目录 / ZIP 包</text>
+            <text x="512" y="102" font-family="Consolas, monospace" font-size="10.5" fill="#1E293B">pages/*.md</text>
+            <text x="512" y="122" font-family="Consolas, monospace" font-size="10.5" fill="#1E293B">assets/{hash}_*</text>
+            <text x="512" y="142" font-family="Consolas, monospace" font-size="10.5" fill="#1E293B">meta/comments.json</text>
+          </svg>
+        `)
+      },
+      "assets/3c9e04_fluent_tokens.svg": {
+        sizeBytes: 12150,
+        previewUrl: makeSvgDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 130" width="640" height="130">
+            <rect width="640" height="130" rx="8" fill="#F5F5F5" stroke="#E1DFDD"/>
+            <text x="20" y="28" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#242424">Fluent 2 核心色彩令牌一览</text>
+            <rect x="20" y="46" width="110" height="64" rx="6" fill="#0F6CBD"/><text x="30" y="76" font-family="Consolas" font-size="11" fill="#FFF">#0F6CBD</text><text x="30" y="96" font-family="Segoe UI" font-size="10" fill="#E0F2FE">Brand Primary</text>
+            <rect x="144" y="46" width="110" height="64" rx="6" fill="#FFFFFF" stroke="#E1DFDD"/><text x="154" y="76" font-family="Consolas" font-size="11" fill="#242424">#FFFFFF</text><text x="154" y="96" font-family="Segoe UI" font-size="10" fill="#616161">Surface Card</text>
+            <rect x="268" y="46" width="110" height="64" rx="6" fill="#F3F2F1" stroke="#D1D1D1"/><text x="278" y="76" font-family="Consolas" font-size="11" fill="#242424">#F3F2F1</text><text x="278" y="96" font-family="Segoe UI" font-size="10" fill="#616161">Canvas Backdrop</text>
+            <rect x="392" y="46" width="110" height="64" rx="6" fill="#242424"/><text x="402" y="76" font-family="Consolas" font-size="11" fill="#F3F3F3">#242424</text><text x="402" y="96" font-family="Segoe UI" font-size="10" fill="#ADADAD">Dark Surface</text>
+            <rect x="516" y="46" width="104" height="64" rx="6" fill="#479EF5"/><text x="526" y="76" font-family="Consolas" font-size="11" fill="#141414">#479EF5</text><text x="526" y="96" font-family="Segoe UI" font-size="10" fill="#0F172A">Dark Brand</text>
+          </svg>
+        `)
+      },
+      "assets/d71b2a_old_mockup.png": {
+        sizeBytes: 94210,
+        previewUrl: makeSvgDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" width="320" height="120">
+            <rect width="320" height="120" rx="6" fill="#FEF2F2" stroke="#FCA5A5" stroke-dasharray="6 4"/>
+            <text x="160" y="54" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#B91C1C">废弃草图 (未被引用的孤儿图片)</text>
+            <text x="160" y="78" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#991B1B">assets/d71b2a_old_mockup.png</text>
+          </svg>
+        `)
+      }
+    };
+
+    /* =========================================================================
+       MockWorkspaceBridge (Implements PRD Section 8 IWorkspaceBridge)
+       ========================================================================= */
+    class MockWorkspaceBridge {
+      constructor() {
+        this.manifest = {
+          schemaVersion: 1,
+          projectId: "mdset-studio-handbook",
+          title: "MDSet Studio 架构手册",
+          theme: "modern",
+          layoutWidth: "standard",
+          assetsDir: "assets",
+          pages: [
+            {
+              id: "p-intro",
+              title: "01. 产品愿景与核心原则",
+              path: "pages/intro.md",
+              status: "ok"
+            },
+            {
+              id: "p-arch",
+              title: "02. 双态存储与混合架构",
+              path: "pages/arch.md",
+              status: "ok",
+              children: [
+                {
+                  id: "p-protocol",
+                  title: "2.1 前后端桥接契约",
+                  path: "pages/arch-protocol.md",
+                  status: "ok"
+                }
+              ]
+            },
+            {
+              id: "p-missing",
+              title: "03. 加密归档规范（磁盘缺失示例）",
+              path: "pages/encryption-spec.md",
+              status: "missing"
+            }
+          ]
+        };
+
+        this.pages = {
+          "pages/intro.md": `# MDSet Studio 产品愿景与核心原则
+
+> 用现代 Microsoft Word（Fluent 2）的直观交互外壳，承载 **100% 纯净的 Markdown 文件集**。
+
+## 为什么做逻辑分页？
+
+传统办公软件被死板锁定在 ==竖 A4 物理分页==，在屏幕阅读与技术写作时频繁出现表格截断、代码块割裂的问题。MDSet Studio 彻底抛弃物理断页：每一“页”对应一个独立的 \`.md\` 文件，画布高度无限延伸。
+
+:::tip 设计红线
+工具栏严禁出现局部字号、字体颜色与文字底纹微调按钮。视觉风格全部通过顶部的 **全局样式库**（现代简约 / 学术论文 / 技术文档 / 极客暗黑）统一切换。
+:::
+
+## 核心交付检查清单
+
+- [x] Milestone 1：Fluent 2 悬浮圆角 Ribbon 卡片、四区布局与浅色/暗黑 Token
+- [x] Milestone 2：流式 Markdown 编辑画布、拖拽页面树与旁路批注联动
+- [x] Milestone 3：Backstage 文件后台、\`*.mdset.zip\` 加密导出与冲突 Diff 横幅
+
+![Fluent 2 令牌示意图](../assets/3c9e04_fluent_tokens.svg)
+
+更多存储层细节请跳转至 [双态存储与混合架构](pages/arch.md)。`,
+
+          "pages/arch.md": `# 工作区与双态存储架构
+
+MDSet Studio 严格区分 **编辑态（普通本地目录）** 与 **传输态（\`*.mdset.zip\` 分发包）**，确保高频 \`Ctrl+S\` 零延迟落盘且原生兼容 Git。
+
+![双态存储架构图](../assets/8f3a1c_architecture.svg)
+
+## 目录结构规范
+
+| 目录 / 文件 | 职责说明 | 是否随 ZIP 导出 |
+| :--- | :--- | :--- |
+| \`*.mdset\` | 页面树顺序、标题与全局样式配置 | 是 |
+| \`pages/*.md\` | 纯净 Markdown 正文，不污染任何私有语法 | 是 |
+| \`assets/\` | 自动托管的图片资产（内容哈希前缀防重名） | 按引用过滤 |
+| \`meta/comments.json\` | 审阅批注与锚点偏移定位 | 是 |
+| \`meta/workspace.local.json\` | 光标位置、缩放与上次打开页 | 否（自动排除） |
+
+## 加密归档流程
+
+\`\`\`mermaid
+flowchart LR
+  A[本地工作区] --> B{清理孤儿图片?}
+  B -->|是| C[过滤未引用 assets/]
+  B -->|否| D[保留全部 assets/]
+  C --> E[AES-256-GCM 加密打包]
+  D --> E
+  E --> F[输出 *.mdset.zip]
+\`\`\`
+
+## 哈希防重名与压缩率估算
+
+$$H_{file} = \\text{SHA256}(bytes)[0:8] \\quad \\Rightarrow \\quad \\text{assets/}\\{H_{file}\\}\\_\\text{name.png}$$
+
+:::warning 路径死规则
+项目内所有路径（包括 \`.mdset\` 中的 \`path\` 与正文图片引用 \`../assets/xxx.png\`）必须强制使用 \`/\` 分隔的相对路径，严禁写入盘符绝对路径。
+:::
+
+参考接口定义：[2.1 前后端桥接契约](pages/arch-protocol.md) 或测试死链检测 [不存在的附录](pages/not-found.md)。`,
+
+          "pages/arch-protocol.md": `# 2.1 前后端桥接契约（IWorkspaceBridge）
+
+前端原型通过 \`MockWorkspaceBridge\` 完整跑通交互；接入 C#（Photino.NET 或 WPF + WebView2）宿主时，只需替换底层 IPC 实现，UI 层零改动。
+
+\`\`\`typescript
+export interface ExportArchiveOptions {
+  targetZipPath: string;
+  excludeOrphanAssets: boolean;
+  password?: string;
+}
+\`\`\`
+
+:::info 旁路批注隔离
+审阅批注单独保存在 \`meta/comments.json\`，编辑正文时即使发生锚点漂移，系统也会自动将其降级标记为 **孤立批注**，绝不丢失审阅内容。
+:::
+
+返回上一章：[01. 产品愿景与核心原则](pages/intro.md)。`,
+
+          "pages/draft-shortcuts.md": `# 快捷键备忘草稿（未归档）
+
+这是一个在磁盘 \`pages/\` 目录下发现、但尚未登记到 \`MyBook.mdset\` 页面树的独立 Markdown 文件。
+
+- \`Ctrl + S\`：立即保存当前页面与项目清单
+- \`Alt + Q\`：聚焦顶部全局命令与正文搜索框
+- \`Esc\`：退出沉浸专注模式或关闭弹窗
+
+点击左侧栏的 **“+ 归档”** 按钮，即可将其正式纳入文档集页面树。`
+        };
+
+        this.unfiledPaths = ["pages/draft-shortcuts.md"];
+        this.assets = JSON.parse(JSON.stringify(MOCK_ASSETS_STORE));
+
+        this.comments = {
+          "p-intro": [
+            {
+              id: "c-101",
+              pageId: "p-intro",
+              anchor: {
+                quote: "竖 A4 物理分页",
+                prefix: "死板锁定在 ",
+                suffix: "，在屏幕阅读",
+                fromOffset: 98,
+                toOffset: 106
+              },
+              resolved: false,
+              orphaned: false,
+              items: [
+                {
+                  id: "m-1",
+                  author: "架构师",
+                  content: "这里非常准确！建议导出 PDF 时才在「布局」Tab 单独控制分页规则。",
+                  createdAt: "今天 09:42"
+                }
+              ]
+            }
+          ],
+          "p-arch": [
+            {
+              id: "c-201",
+              pageId: "p-arch",
+              anchor: {
+                quote: "内容哈希前缀防重名",
+                prefix: "自动托管的图片资产（",
+                suffix: "）",
+                fromOffset: 240,
+                toOffset: 249
+              },
+              resolved: false,
+              orphaned: false,
+              items: [
+                {
+                  id: "m-2",
+                  author: "前端评审",
+                  content: "已确认采用 8 位哈希前缀，粘贴同名 screenshot.png 不会相互覆盖。",
+                  createdAt: "昨天 16:20"
+                }
+              ]
+            },
+            {
+              id: "c-202",
+              pageId: "p-arch",
+              anchor: {
+                quote: "旧版单文件二进制容器方案",
+                prefix: "",
+                suffix: "",
+                fromOffset: 12,
+                toOffset: 24
+              },
+              resolved: false,
+              orphaned: true,
+              items: [
+                {
+                  id: "m-3",
+                  author: "安全审计",
+                  content: "原文段落已重构，原锚点消失，但此条历史审阅意见仍安全保留在旁路 JSON 中。",
+                  createdAt: "12月18日"
+                }
+              ]
+            },
+            {
+              id: "c-203",
+              pageId: "p-arch",
+              anchor: {
+                quote: "零延迟落盘",
+                prefix: "高频 Ctrl+S ",
+                suffix: "且原生兼容 Git",
+                fromOffset: 65,
+                toOffset: 70
+              },
+              resolved: true,
+              orphaned: false,
+              items: [
+                {
+                  id: "m-4",
+                  author: "性能组",
+                  content: "已在本地 SSD 压测，单页保存 < 4ms，标记为已解决。",
+                  createdAt: "12月19日"
+                }
+              ]
+            }
+          ]
+        };
+
+        this.listeners = [];
+      }
+
+      async openProject() {
+        return {
+          manifest: this.manifest,
+          unfiledPaths: [...this.unfiledPaths],
+          isReadOnlyPreview: false
+        };
+      }
+      async saveManifest(manifest) { this.manifest = manifest; }
+      async readPage(relativePath) { return this.pages[relativePath] ?? null; }
+      async savePage(relativePath, markdown) { this.pages[relativePath] = markdown; }
+      async saveAsset(fileName, dataUrl, sizeBytes = 24500) {
+        const hash = Math.random().toString(16).slice(2, 10);
+        const clean = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const relativePath = `assets/${hash}_${clean}`;
+        this.assets[relativePath] = { sizeBytes, previewUrl: dataUrl };
+        return { relativePath, previewUrl: dataUrl };
+      }
+      async loadComments(pageId) { return this.comments[pageId] || []; }
+      async saveComments(pageId, threads) { this.comments[pageId] = threads; }
+
+      async scanHealth() {
+        const allPages = this.flattenPages(this.manifest.pages);
+        const existingPaths = new Set(Object.keys(this.pages));
+        const brokenLinks = [];
+        const referencedAssets = new Set();
+
+        for (const p of allPages) {
+          const content = this.pages[p.path];
+          if (content == null) continue;
+          const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
+          let m;
+          while ((m = linkRe.exec(content)) !== null) {
+            const target = m[2];
+            if (target.startsWith("../assets/")) {
+              referencedAssets.add(target.replace(/^\.\.\//, ""));
+            } else if (target.startsWith("pages/") && !existingPaths.has(target)) {
+              brokenLinks.push({ pageId: p.id, pageTitle: p.title, target });
+            }
+          }
+        }
+        const orphanAssets = Object.keys(this.assets).filter(a => !referencedAssets.has(a));
+        return { brokenLinks, orphanAssets, referencedAssets: [...referencedAssets] };
+      }
+
+      flattenPages(nodes, out = []) {
+        for (const n of nodes) {
+          out.push(n);
+          if (n.children && n.children.length) this.flattenPages(n.children, out);
+        }
+        return out;
+      }
+
+      async exportArchive(options) {
+        const health = await this.scanHealth();
+        const bundle = {
+          format: "mdset.zip.v1",
+          encrypted: Boolean(options.password),
+          cipher: options.password ? "PBKDF2-SHA256 + AES-256-GCM" : "none",
+          exportedAt: new Date().toISOString(),
+          manifest: this.manifest,
+          pages: this.pages,
+          comments: this.comments,
+          includedAssets: Object.keys(this.assets).filter(
+            k => !options.excludeOrphanAssets || !health.orphanAssets.includes(k)
+          )
+        };
+        const json = JSON.stringify(bundle, null, 2);
+        return { outputPath: options.targetZipPath, totalBytes: new Blob([json]).size, payload: json };
+      }
+    }
+
+    /* =========================================================================
+       Application State
+       ========================================================================= */
+    const bridge = new MockWorkspaceBridge();
+
+    const state = {
+      activeTab: "home",
+      ribbonCompact: false,
+      appearance: "light", // light | sepia | dark
+      docTheme: "modern",  // modern | academic | tech | dark
+      fontPreset: "sans",  // sans | serif | mono
+      lineHeight: "1.75",
+      layoutWidth: "standard", // narrow | standard | full
+      viewMode: "wysiwyg", // wysiwyg | source | split
+      zoom: 100,
+      leftSidebarOpen: true,
+      leftSidebarTab: "tree", // tree | outline
+      rightPanelOpen: true,
+      rightPanelTab: "comments", // comments | assets | backlinks
+      showResolvedComments: true,
+      activePageId: "p-intro",
+      activeCommentId: null,
+      dirty: false,
+      isReadOnlyPreview: false,
+      conflictState: null, // { diskContent: string }
+      undoStack: [],
+      redoStack: [],
+      exportPrintRules: { pageBreakPerMd: true, headerFooter: true, autoCover: false },
+      selectedQuoteForComment: "",
+      backstageView: "home"
+    };
+
+    const recentWorkspaces = [
+      { title: "MDSet Studio 架构手册", path: "D:/Docs/MDSetHandbook/MyBook.mdset", pages: 4, updated: "刚刚" },
+      { title: "Unity 6 Voxel 引擎研发笔记", path: "D:/Work/VoxelEngine/VoxelDocs.mdset", pages: 18, updated: "昨天 21:15" },
+      { title: "PLC 工业自动化实验手册", path: "D:/Lab/PLC_Guide/LabBook.mdset", pages: 9, updated: "12月15日" }
+    ];
+
+    /* =========================================================================
+       Utilities
+       ========================================================================= */
+    function $(id) { return document.getElementById(id); }
+
+    function showToast(msg) {
+      const host = $("toast-host");
+      const el = document.createElement("div");
+      el.className = "toast-item";
+      el.textContent = msg;
+      host.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function findPageNode(nodes, id) {
+      for (const n of nodes) {
+        if (n.id === id) return n;
+        if (n.children) {
+          const found = findPageNode(n.children, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function removePageNode(nodes, id) {
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].id === id) return nodes.splice(i, 1)[0];
+        if (nodes[i].children) {
+          const removed = removePageNode(nodes[i].children, id);
+          if (removed) return removed;
+        }
+      }
+      return null;
+    }
+
+    function countWords(md) {
+      if (!md) return 0;
+      const clean = md.replace(/[#*`>\-\[\]()!]/g, " ");
+      const cjk = (clean.match(/[\u4e00-\u9fa5]/g) || []).length;
+      const latin = (clean.replace(/[\u4e00-\u9fa5]/g, " ").match(/[A-Za-z0-9_]+/g) || []).length;
+      return cjk + latin;
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      ta.remove();
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+    }
+
+    /* =========================================================================
+       Markdown Renderer (Supports Callouts, Mermaid, LaTeX, Tables, Checkboxes,
+       Hosted mdset:// assets, and Sidecar Comment Decorations)
+       ========================================================================= */
+    function renderMarkdownToHtml(md, pageId) {
+      if (md == null) return "";
+      const lines = md.replace(/\r\n/g, "\n").split("\n");
+      let html = "";
+      let i = 0;
+      let checkboxIdx = 0;
+
+      // Collect headings for [TOC]
+      const headings = [];
+      for (const l of lines) {
+        const hm = l.match(/^(#{1,4})\s+(.+)$/);
+        if (hm) headings.push({ level: hm[1].length, text: hm[2].trim() });
+      }
+
+      const inlineFormat = (txt) => {
+        let s = escapeHtml(txt);
+        // Images ![alt](src)
+        s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+          const norm = src.replace(/^\.\.\//, "");
+          const asset = bridge.assets[norm];
+          const url = asset ? asset.previewUrl : src;
+          return `<img src="${url}" alt="${alt}" title="${src}" />`;
+        });
+        // Links [text](href)
+        s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+          if (href.startsWith("pages/")) {
+            return `<a href="#page:${href}" data-page-link="${href}">${label}</a>`;
+          }
+          return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+        });
+        // Inline code
+        s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+        // Bold / Italic / Strike / Highlight
+        s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+        s = s.replace(/==([^=]+)==/g, "<mark>$1</mark>");
+        // Inline LaTeX $...$
+        s = s.replace(/\$([^$\n]+)\$/g, `<span style="font-family:Georgia,serif;font-style:italic;padding:0 3px;">$1</span>`);
+        // Footnote ref [^1]
+        s = s.replace(/\[\^(\d+)\]/g, `<sup style="color:var(--brand-primary);font-weight:600;">[$1]</sup>`);
+        return s;
+      };
+
+      while (i < lines.length) {
+        const line = lines[i];
+
+        // Blank line
+        if (!line.trim()) { i++; continue; }
+
+        // [TOC]
+        if (line.trim() === "[TOC]") {
+          const tocItems = headings.map(h =>
+            `<li style="margin-left:${(h.level - 1) * 14}px;list-style:disc;">${escapeHtml(h.text)}</li>`
+          ).join("");
+          html += `<div class="md-callout info"><div class="md-callout-title">目录 (TOC)</div><ul style="margin:4px 0 0 16px;">${tocItems || "<li>暂无标题</li>"}</ul></div>`;
+          i++; continue;
+        }
+
+        // Code / Mermaid fence
+        if (line.startsWith("```")) {
+          const lang = line.slice(3).trim();
+          const buf = [];
+          i++;
+          while (i < lines.length && !lines[i].startsWith("```")) {
+            buf.push(lines[i]);
+            i++;
+          }
+          i++;
+          const codeBody = buf.join("\n");
+          if (lang.toLowerCase() === "mermaid") {
+            const nodes = codeBody.split("\n").filter(l => l.includes("-->")).map(l => escapeHtml(l.trim()));
+            html += `<div class="md-mermaid-box">
+              <div class="md-mermaid-hdr"><span>Mermaid 图表渲染</span><span>${escapeHtml(lang)}</span></div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--code-font);font-size:12px;">
+                ${nodes.map(n => `<span style="background:var(--bg-surface-elevated);border:1px solid var(--border-subtle);padding:4px 8px;border-radius:4px;">${n}</span>`).join("") || `<pre>${escapeHtml(codeBody)}</pre>`}
+              </div>
+            </div>`;
+          } else {
+            html += `<pre><span class="code-lang-tag">${escapeHtml(lang || "text")}</span><code>${escapeHtml(codeBody)}</code></pre>`;
+          }
+          continue;
+        }
+
+        // LaTeX block $$...$$
+        if (line.trim().startsWith("$$")) {
+          let formula = line.trim().replace(/^\$\$/, "").replace(/\$\$$/, "");
+          if (!line.trim().endsWith("$$") || line.trim() === "$$") {
+            i++;
+            const fbuf = [];
+            while (i < lines.length && !lines[i].trim().startsWith("$$")) {
+              fbuf.push(lines[i]);
+              i++;
+            }
+            formula = fbuf.join(" ");
+          }
+          html += `<div class="md-latex-block">${escapeHtml(formula)}</div>`;
+          i++; continue;
+        }
+
+        // Callout :::type Title
+        const cm = line.match(/^:::(info|tip|warning|danger)\s*(.*)$/i);
+        if (cm) {
+          const type = cm[1].toLowerCase();
+          const title = cm[2] || type.toUpperCase();
+          const cbuf = [];
+          i++;
+          while (i < lines.length && lines[i].trim() !== ":::") {
+            cbuf.push(lines[i]);
+            i++;
+          }
+          i++;
+          html += `<div class="md-callout ${type}"><div class="md-callout-title">${escapeHtml(title)}</div><div>${inlineFormat(cbuf.join(" "))}</div></div>`;
+          continue;
+        }
+
+        // Horizontal rule
+        if (/^---+$/.test(line.trim())) {
+          html += "<hr />";
+          i++; continue;
+        }
+
+        // Heading
+        const hm = line.match(/^(#{1,6})\s+(.+)$/);
+        if (hm) {
+          const lvl = hm[1].length;
+          const hid = "h-" + headings.findIndex(h => h.text === hm[2].trim());
+          html += `<h${lvl} id="${hid}">${inlineFormat(hm[2].trim())}</h${lvl}>`;
+          i++; continue;
+        }
+
+        // Table
+        if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) {
+          const parseRow = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+          const headers = parseRow(line);
+          i += 2;
+          let rowsHtml = "";
+          while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+            const cells = parseRow(lines[i]);
+            rowsHtml += `<tr>${cells.map(c => `<td>${inlineFormat(c)}</td>`).join("")}</tr>`;
+            i++;
+          }
+          html += `<table><thead><tr>${headers.map(h => `<th>${inlineFormat(h)}</th>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
+          continue;
+        }
+
+        // Blockquote
+        if (line.startsWith(">")) {
+          const qbuf = [];
+          while (i < lines.length && lines[i].startsWith(">")) {
+            qbuf.push(lines[i].replace(/^>\s?/, ""));
+            i++;
+          }
+          html += `<blockquote>${inlineFormat(qbuf.join(" "))}</blockquote>`;
+          continue;
+        }
+
+        // Task list or Unordered list
+        if (/^\s*[-*]\s+/.test(line)) {
+          let items = "";
+          while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+            const raw = lines[i].replace(/^\s*[-*]\s+/, "");
+            const tm = raw.match(/^\[( |x|X)\]\s+(.*)$/);
+            if (tm) {
+              const checked = tm[1].toLowerCase() === "x";
+              const idx = checkboxIdx++;
+              items += `<li style="list-style:none;margin-left:-1.2em;display:flex;align-items:flex-start;gap:7px;">
+                <input type="checkbox" data-cb-idx="${idx}" ${checked ? "checked" : ""} style="margin-top:5px;cursor:pointer;accent-color:var(--brand-primary);" />
+                <span style="${checked ? "text-decoration:line-through;opacity:0.7;" : ""}">${inlineFormat(tm[2])}</span>
+              </li>`;
+            } else {
+              items += `<li>${inlineFormat(raw)}</li>`;
+            }
+            i++;
+          }
+          html += `<ul>${items}</ul>`;
+          continue;
+        }
+
+        // Ordered list
+        if (/^\s*\d+\.\s+/.test(line)) {
+          let items = "";
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            items += `<li>${inlineFormat(lines[i].replace(/^\s*\d+\.\s+/, ""))}</li>`;
+            i++;
+          }
+          html += `<ol>${items}</ol>`;
+          continue;
+        }
+
+        // Paragraph
+        const pbuf = [line];
+        i++;
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          !/^(#{1,6}\s|```|:::|>|\s*[-*]\s|\s*\d+\.\s|---|\$\$|\[TOC\])/.test(lines[i])
+        ) {
+          pbuf.push(lines[i]);
+          i++;
+        }
+        html += `<p>${inlineFormat(pbuf.join(" "))}</p>`;
+      }
+
+      // Apply Sidecar Comment Decorations (non-polluting highlight overlays)
+      const threads = (bridge.comments[pageId] || []).filter(t => !t.resolved || state.showResolvedComments);
+      for (const th of threads) {
+        if (!th.anchor || !th.anchor.quote) continue;
+        const qEsc = escapeHtml(th.anchor.quote);
+        if (html.includes(qEsc)) {
+          th.orphaned = false;
+          const activeCls = state.activeCommentId === th.id ? " active" : "";
+          html = html.replace(
+            qEsc,
+            `<span class="comment-mark${activeCls}" data-comment-id="${th.id}" title="点击查看旁路批注">${qEsc}</span>`
+          );
+        } else {
+          th.orphaned = true;
+        }
+      }
+      return html;
+    }
+
+    /* =========================================================================
+       Ribbon Definitions & Rendering (PRD Section 6)
+       ========================================================================= */
+    function renderRibbon() {
+      const card = $("ribbon-card");
+      card.classList.toggle("compact", state.ribbonCompact);
+
+      // Update active tab visual
+      document.querySelectorAll(".ribbon-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+      });
+
+      let inner = "";
+      if (state.activeTab === "home") {
+        inner = `
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="paste-image" title="模拟粘贴剪贴板图片并自动入库 assets/">
+                <i data-lucide="clipboard-paste" style="width:18px;height:18px;color:var(--brand-primary);"></i>
+                <span>智能粘贴</span>
+              </button>
+              <div class="ribbon-stack">
+                <button class="r-btn r-btn-sm" data-cmd="copy-md"><i data-lucide="copy" style="width:13px;height:13px;"></i> 复制 Markdown</button>
+                <button class="r-btn r-btn-sm" data-cmd="copy-html"><i data-lucide="code-2" style="width:13px;height:13px;"></i> 复制富文本</button>
+              </div>
+            </div>
+            <div class="ribbon-group-label">剪贴板</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <div class="ribbon-stack">
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-icon" data-wrap="**" title="加粗 (Ctrl+B)"><strong>B</strong></button>
+                  <button class="r-btn r-btn-icon" data-wrap="*" title="斜体 (Ctrl+I)"><em>I</em></button>
+                  <button class="r-btn r-btn-icon" data-wrap="~~" title="删除线"><del>S</del></button>
+                  <button class="r-btn r-btn-icon" data-wrap="\`" title="行内代码"><i data-lucide="code" style="width:13px;height:13px;"></i></button>
+                  <button class="r-btn r-btn-icon" data-wrap="==" title="高亮标记"><i data-lucide="highlighter" style="width:13px;height:13px;"></i></button>
+                </div>
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm" data-cmd="insert-link"><i data-lucide="link" style="width:13px;height:13px;"></i> 链接</button>
+                  <button class="r-btn r-btn-sm" data-cmd="clear-format"><i data-lucide="eraser" style="width:13px;height:13px;"></i> 清除格式</button>
+                </div>
+              </div>
+            </div>
+            <div class="ribbon-group-label">行内语义</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <div class="ribbon-stack">
+                <div class="ribbon-row">
+                  <select id="heading-select" class="r-select" title="设置段落标题级别">
+                    <option value="">标题级别…</option>
+                    <option value="0">正文</option>
+                    <option value="1">H1 一级标题</option>
+                    <option value="2">H2 二级标题</option>
+                    <option value="3">H3 三级标题</option>
+                    <option value="4">H4 四级标题</option>
+                  </select>
+                  <button class="r-btn r-btn-icon" data-prefix="- " title="无序列表"><i data-lucide="list" style="width:14px;height:14px;"></i></button>
+                  <button class="r-btn r-btn-icon" data-prefix="1. " title="有序列表"><i data-lucide="list-ordered" style="width:14px;height:14px;"></i></button>
+                </div>
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm" data-prefix="- [ ] " title="任务待办"><i data-lucide="check-square" style="width:13px;height:13px;"></i> 待办</button>
+                  <button class="r-btn r-btn-sm" data-prefix="> " title="块引用"><i data-lucide="quote" style="width:13px;height:13px;"></i> 引用</button>
+                  <button class="r-btn r-btn-icon" data-cmd="indent" title="增加缩进"><i data-lucide="indent-increase" style="width:13px;height:13px;"></i></button>
+                  <button class="r-btn r-btn-icon" data-cmd="outdent" title="减少缩进"><i data-lucide="indent-decrease" style="width:13px;height:13px;"></i></button>
+                </div>
+              </div>
+            </div>
+            <div class="ribbon-group-label">段落与结构</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <div class="style-gallery">
+                ${[
+                  { id: "modern", label: "现代简约", sample: "Aa 标题" },
+                  { id: "academic", label: "学术论文", sample: "Aa 论文" },
+                  { id: "tech", label: "技术文档", sample: "&lt;/&gt; Tech" },
+                  { id: "dark", label: "极客暗黑", sample: "Aa Dark" }
+                ].map(t => `
+                  <button class="style-card ${state.docTheme === t.id ? "active" : ""}" data-doc-theme-btn="${t.id}" data-preview="${t.id}" type="button">
+                    <span class="style-card-preview">${t.sample}</span>
+                    <span class="style-card-name">${t.label}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+            <div class="ribbon-group-label">全局样式库（内容与样式分离）</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <div class="ribbon-stack">
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm" data-cmd="open-find"><i data-lucide="search" style="width:13px;height:13px;"></i> 本页查找</button>
+                  <button class="r-btn r-btn-sm" data-cmd="open-global-replace"><i data-lucide="replace-all" style="width:13px;height:13px;"></i> 跨页替换</button>
+                </div>
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm" data-cmd="undo"><i data-lucide="undo-2" style="width:13px;height:13px;"></i> 撤销</button>
+                  <button class="r-btn r-btn-sm" data-cmd="redo"><i data-lucide="redo-2" style="width:13px;height:13px;"></i> 重做</button>
+                </div>
+              </div>
+            </div>
+            <div class="ribbon-group-label">编辑</div>
+          </div>
+        `;
+      } else if (state.activeTab === "insert") {
+        inner = `
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-local-image">
+                <i data-lucide="image-plus" style="width:18px;height:18px;color:var(--brand-primary);"></i>
+                <span>本地图片</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-attachment">
+                <i data-lucide="paperclip" style="width:18px;height:18px;"></i>
+                <span>附件链接</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">媒体与资产托管</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-popover="table">
+                <i data-lucide="table" style="width:18px;height:18px;"></i>
+                <span>表格 ▾</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-popover="code">
+                <i data-lucide="square-code" style="width:18px;height:18px;"></i>
+                <span>代码块 ▾</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-popover="callout">
+                <i data-lucide="panel-top" style="width:18px;height:18px;"></i>
+                <span>提示框 ▾</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-hr">
+                <i data-lucide="minus" style="width:18px;height:18px;"></i>
+                <span>分割线</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">结构化块</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-mermaid">
+                <i data-lucide="git-fork" style="width:18px;height:18px;color:#0F766E;"></i>
+                <span>Mermaid</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-latex">
+                <i data-lucide="sigma" style="width:18px;height:18px;color:#7C3AED;"></i>
+                <span>LaTeX 公式</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">专业图表</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="new-sibling-page">
+                <i data-lucide="file-plus" style="width:18px;height:18px;"></i>
+                <span>新建同级页</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="new-child-page">
+                <i data-lucide="file-plus-2" style="width:18px;height:18px;"></i>
+                <span>新建子页</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-popover="pagelink">
+                <i data-lucide="link-2" style="width:18px;height:18px;"></i>
+                <span>跨页链接 ▾</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">页面</div>
+          </div>
+        `;
+      } else if (state.activeTab === "layout") {
+        inner = `
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg ${state.layoutWidth === "narrow" ? "active" : ""}" data-width="narrow">
+                <i data-lucide="align-center" style="width:18px;height:18px;"></i><span>专注窄栏 720</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.layoutWidth === "standard" ? "active" : ""}" data-width="standard">
+                <i data-lucide="file-text" style="width:18px;height:18px;"></i><span>标准 920</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.layoutWidth === "full" ? "active" : ""}" data-width="full">
+                <i data-lucide="maximize-2" style="width:18px;height:18px;"></i><span>全宽 100%</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">画布宽度</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg ${state.appearance === "light" ? "active" : ""}" data-appearance-btn="light">
+                <i data-lucide="sun" style="width:18px;height:18px;"></i><span>浅色模式</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.appearance === "sepia" ? "active" : ""}" data-appearance-btn="sepia">
+                <i data-lucide="book-open" style="width:18px;height:18px;"></i><span>护眼纸张</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.appearance === "dark" ? "active" : ""}" data-appearance-btn="dark">
+                <i data-lucide="moon" style="width:18px;height:18px;"></i><span>暗黑模式</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">界面外观</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <div class="ribbon-stack">
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm ${state.fontPreset === "sans" ? "active" : ""}" data-font-btn="sans">无衬线现代</button>
+                  <button class="r-btn r-btn-sm ${state.fontPreset === "serif" ? "active" : ""}" data-font-btn="serif">衬线阅读</button>
+                  <button class="r-btn r-btn-sm ${state.fontPreset === "mono" ? "active" : ""}" data-font-btn="mono">等宽技术</button>
+                </div>
+                <div class="ribbon-row">
+                  <span style="font-size:11px;color:var(--text-secondary);padding:0 4px;">行距：</span>
+                  ${["1.5", "1.75", "2.0"].map(lh => `
+                    <button class="r-btn r-btn-sm ${state.lineHeight === lh ? "active" : ""}" data-lh-btn="${lh}">${lh}</button>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+            <div class="ribbon-group-label">排版预设</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <div class="ribbon-stack" style="font-size:11.5px;">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input type="checkbox" data-print-rule="pageBreakPerMd" ${state.exportPrintRules.pageBreakPerMd ? "checked" : ""} /> 每个 .md 另起一页
+                </label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input type="checkbox" data-print-rule="headerFooter" ${state.exportPrintRules.headerFooter ? "checked" : ""} /> 导出 PDF 页眉页脚
+                </label>
+              </div>
+              <button class="r-btn ribbon-btn-lg" data-cmd="preview-pdf-rules">
+                <i data-lucide="printer" style="width:18px;height:18px;"></i><span>打印配置</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">导出排版（仅 PDF/打印）</div>
+          </div>
+        `;
+      } else if (state.activeTab === "reference") {
+        inner = `
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-toc">
+                <i data-lucide="list-tree" style="width:18px;height:18px;color:var(--brand-primary);"></i><span>插入当前页目录</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="generate-index-page">
+                <i data-lucide="book-marked" style="width:18px;height:18px;"></i><span>生成整集目录页</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">导航与索引</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-popover="pagelink">
+                <i data-lucide="anchor" style="width:18px;height:18px;"></i><span>跨页锚点引用</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="insert-footnote">
+                <i data-lucide="superscript" style="width:18px;height:18px;"></i><span>插入脚注</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="open-backlinks">
+                <i data-lucide="network" style="width:18px;height:18px;"></i><span>反向链接面板</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">知识关联</div>
+          </div>
+        `;
+      } else if (state.activeTab === "review") {
+        inner = `
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="new-comment">
+                <i data-lucide="message-square-plus" style="width:18px;height:18px;color:var(--brand-primary);"></i><span>新建旁路批注</span>
+              </button>
+              <div class="ribbon-stack">
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm" data-cmd="prev-comment"><i data-lucide="arrow-up" style="width:13px;height:13px;"></i> 上一条</button>
+                  <button class="r-btn r-btn-sm" data-cmd="next-comment"><i data-lucide="arrow-down" style="width:13px;height:13px;"></i> 下一条</button>
+                </div>
+                <div class="ribbon-row">
+                  <button class="r-btn r-btn-sm ${state.showResolvedComments ? "active" : ""}" data-cmd="toggle-resolved">
+                    <i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> ${state.showResolvedComments ? "隐藏已解决" : "显示已解决"}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="ribbon-group-label">旁路批注</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="scan-broken-links">
+                <i data-lucide="unlink" style="width:18px;height:18px;color:#CA8A04;"></i><span>死链检查</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="scan-orphans">
+                <i data-lucide="image-off" style="width:18px;height:18px;color:var(--danger);"></i><span>孤儿图片扫描</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">健康校验</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="open-stats">
+                <i data-lucide="bar-chart-3" style="width:18px;height:18px;"></i><span>整集统计卡</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">统计</div>
+          </div>
+        `;
+      } else if (state.activeTab === "view") {
+        inner = `
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg ${state.viewMode === "wysiwyg" ? "active" : ""}" data-mode-btn="wysiwyg">
+                <i data-lucide="eye" style="width:18px;height:18px;"></i><span>所见即所得</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.viewMode === "source" ? "active" : ""}" data-mode-btn="source">
+                <i data-lucide="file-code-2" style="width:18px;height:18px;"></i><span>纯源码</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.viewMode === "split" ? "active" : ""}" data-mode-btn="split">
+                <i data-lucide="columns-2" style="width:18px;height:18px;"></i><span>左右分栏</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">编辑模式</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg ${state.leftSidebarOpen ? "active" : ""}" data-cmd="toggle-left">
+                <i data-lucide="panel-left" style="width:18px;height:18px;"></i><span>页面导航栏</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg ${state.rightPanelOpen ? "active" : ""}" data-cmd="toggle-right">
+                <i data-lucide="panel-right" style="width:18px;height:18px;"></i><span>右侧批注栏</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="enter-focus">
+                <i data-lucide="maximize" style="width:18px;height:18px;"></i><span>沉浸专注</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">界面显隐</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-body">
+              <button class="r-btn ribbon-btn-lg" data-cmd="zoom-100">
+                <i data-lucide="search" style="width:18px;height:18px;"></i><span>100% 重置</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="simulate-conflict" title="模拟外部编辑器修改当前页以测试冲突横幅">
+                <i data-lucide="git-compare" style="width:18px;height:18px;color:#CA8A04;"></i><span>模拟冲突</span>
+              </button>
+              <button class="r-btn ribbon-btn-lg" data-cmd="simulate-readonly" title="模拟双击加密 ZIP 包进入只读预览模式">
+                <i data-lucide="shield-alert" style="width:18px;height:18px;color:var(--brand-primary);"></i><span>只读预览态</span>
+              </button>
+            </div>
+            <div class="ribbon-group-label">缩放与状态模拟</div>
+          </div>
+        `;
+      }
+
+      card.innerHTML = inner + `
+        <button id="ribbon-collapse-btn" class="ribbon-collapse-btn" type="button" title="折叠/展开功能区">
+          <i data-lucide="${state.ribbonCompact ? "chevron-down" : "chevron-up"}" style="width:14px;height:14px;"></i>
+        </button>
+      `;
+
+      $("ribbon-collapse-btn").addEventListener("click", () => {
+        state.ribbonCompact = !state.ribbonCompact;
+        renderRibbon();
+      });
+
+      const headingSel = $("heading-select");
+      if (headingSel) {
+        headingSel.addEventListener("change", (e) => {
+          const v = e.target.value;
+          if (v !== "") applyHeading(parseInt(v, 10));
+          e.target.value = "";
+        });
+      }
+
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       Left Sidebar (Page Tree + Drag & Drop + Unfiled .md + Outline)
+       ========================================================================= */
+    let draggedPageId = null;
+
+    function renderLeftSidebar() {
+      $("left-sidebar").classList.toggle("hidden", !state.leftSidebarOpen);
+      $("sidebar-resizer").classList.toggle("hidden", !state.leftSidebarOpen);
+
+      document.querySelectorAll("[data-sidebar-tab]").forEach(t => {
+        t.classList.toggle("active", t.dataset.sidebarTab === state.leftSidebarTab);
+      });
+
+      const box = $("sidebar-content");
+      if (state.leftSidebarTab === "outline") {
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        const md = node ? bridge.pages[node.path] : "";
+        const headings = [];
+        if (md) {
+          md.split("\n").forEach((l) => {
+            const m = l.match(/^(#{1,4})\s+(.+)$/);
+            if (m) headings.push({ level: m[1].length, text: m[2].trim() });
+          });
+        }
+        box.innerHTML = `
+          <div class="sidebar-section-hdr"><span>当前页标题大纲 (${headings.length})</span></div>
+          ${headings.length
+            ? headings.map((h, idx) => `
+                <div class="outline-item" data-outline-idx="${idx}" style="padding-left:${8 + (h.level - 1) * 14}px;">
+                  ${escapeHtml(h.text)}
+                </div>
+              `).join("")
+            : `<div style="padding:14px 8px;color:var(--text-muted);font-size:12px;">当前页暂无 Markdown 标题</div>`
+          }
+        `;
+        box.querySelectorAll(".outline-item").forEach(el => {
+          el.addEventListener("click", () => {
+            const target = document.getElementById("h-" + el.dataset.outlineIdx);
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+        });
+        return;
+      }
+
+      // Page Tree View
+      const renderNodes = (nodes, depth = 0) => nodes.map(n => {
+        const isActive = n.id === state.activePageId;
+        const isMissing = n.status === "missing" || bridge.pages[n.path] == null;
+        return `
+          <div class="tree-node ${isActive ? "active" : ""} ${isMissing ? "missing" : ""}"
+               draggable="true" data-page-id="${n.id}" style="padding-left:${8 + depth * 16}px;"
+               title="${n.path}${isMissing ? " (磁盘文件缺失)" : ""}">
+            <i data-lucide="${isMissing ? "alert-triangle" : (n.children && n.children.length ? "folder-open" : "file-text")}"
+               style="width:14px;height:14px;flex-shrink:0;color:${isMissing ? "#D97706" : "inherit"};"></i>
+            <span class="tree-node-title">${escapeHtml(n.title)}</span>
+            <span class="tree-node-actions">
+              <button class="mini-icon-btn" data-add-child="${n.id}" title="新建子页" type="button"><i data-lucide="plus" style="width:12px;height:12px;"></i></button>
+            </span>
+          </div>
+          ${n.children && n.children.length ? renderNodes(n.children, depth + 1) : ""}
+        `;
+      }).join("");
+
+      const unfiledHtml = bridge.unfiledPaths.length
+        ? `<div class="unfiled-box">
+            <div class="sidebar-section-hdr">
+              <span>未归档页面 (${bridge.unfiledPaths.length})</span>
+              <span style="font-size:10px;color:var(--text-muted);">pages/ 扫描</span>
+            </div>
+            ${bridge.unfiledPaths.map(p => `
+              <div class="tree-node" data-unfiled-path="${p}" style="justify-content:space-between;">
+                <span style="display:flex;align-items:center;gap:6px;overflow:hidden;">
+                  <i data-lucide="file-question" style="width:13px;height:13px;color:var(--text-muted);flex-shrink:0;"></i>
+                  <span class="tree-node-title" style="font-size:12px;">${escapeHtml(p.replace("pages/", ""))}</span>
+                </span>
+                <button class="r-btn r-btn-sm" data-adopt-unfiled="${p}" type="button" style="color:var(--brand-primary);font-size:11px;padding:0 5px;">+ 归档</button>
+              </div>
+            `).join("")}
+          </div>`
+        : "";
+
+      box.innerHTML = `
+        <div class="sidebar-section-hdr">
+          <span>文档集页面树</span>
+          <button class="mini-icon-btn" id="btn-tree-new-page" title="新建页面" type="button"><i data-lucide="file-plus" style="width:14px;height:14px;"></i></button>
+        </div>
+        <div id="tree-list">${renderNodes(bridge.manifest.pages)}</div>
+        ${unfiledHtml}
+      `;
+
+      $("btn-tree-new-page").addEventListener("click", () => createNewPage(null));
+
+      box.querySelectorAll("[data-page-id]").forEach(el => {
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("[data-add-child]")) return;
+          selectPage(el.dataset.pageId);
+        });
+        el.addEventListener("dragstart", (e) => {
+          draggedPageId = el.dataset.pageId;
+          e.dataTransfer.effectAllowed = "move";
+        });
+        el.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          el.classList.add("drag-over");
+        });
+        el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+        el.addEventListener("drop", (e) => {
+          e.preventDefault();
+          el.classList.remove("drag-over");
+          const targetId = el.dataset.pageId;
+          if (!draggedPageId || draggedPageId === targetId) return;
+          const moved = removePageNode(bridge.manifest.pages, draggedPageId);
+          if (!moved) return;
+          const idx = bridge.manifest.pages.findIndex(n => n.id === targetId);
+          if (idx >= 0) {
+            bridge.manifest.pages.splice(idx, 0, moved);
+          } else {
+            bridge.manifest.pages.push(moved);
+          }
+          bridge.saveManifest(bridge.manifest);
+          showToast(`已调整页面树顺序（磁盘文件 ${moved.path} 未重命名）`);
+          renderLeftSidebar();
+          updateStatusBar();
+        });
+      });
+
+      box.querySelectorAll("[data-add-child]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          createNewPage(btn.dataset.addChild);
+        });
+      });
+
+      box.querySelectorAll("[data-adopt-unfiled]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const p = btn.dataset.adoptUnfiled;
+          bridge.unfiledPaths = bridge.unfiledPaths.filter(x => x !== p);
+          const id = "p-" + Date.now();
+          const title = p.replace("pages/", "").replace(/\.md$/, "");
+          bridge.manifest.pages.push({ id, title, path: p, status: "ok" });
+          bridge.saveManifest(bridge.manifest);
+          selectPage(id);
+          showToast(`已将 ${p} 归档至正式页面树`);
+        });
+      });
+
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       Center Editor & Canvas Rendering
+       ========================================================================= */
+    function renderEditor() {
+      const node = findPageNode(bridge.manifest.pages, state.activePageId);
+      const paper = $("paper-host");
+      const scroll = $("canvas-scroll");
+
+      paper.className = `width-${state.layoutWidth}`;
+      scroll.classList.toggle("full-width", state.layoutWidth === "full");
+      paper.style.transform = state.zoom === 100 ? "none" : `scale(${state.zoom / 100})`;
+
+      const themeNames = { modern: "现代简约", academic: "学术论文", tech: "技术文档", dark: "极客暗黑" };
+      $("paper-theme-badge").textContent = `样式：${themeNames[state.docTheme] || "现代简约"}`;
+      $("paper-path-badge").textContent = node ? node.path : "未选择页面";
+
+      // View Mode panes
+      const srcPane = $("source-pane");
+      const wysPane = $("wysiwyg-pane");
+      if (state.viewMode === "wysiwyg") {
+        srcPane.style.display = "none";
+        wysPane.style.display = "block";
+      } else if (state.viewMode === "source") {
+        srcPane.style.display = "block";
+        wysPane.style.display = "none";
+      } else {
+        srcPane.style.display = "block";
+        wysPane.style.display = "block";
+      }
+
+      const modeNames = { wysiwyg: "所见即所得", source: "纯源码", split: "左右分栏" };
+      $("tb-mode-label").textContent = modeNames[state.viewMode];
+      document.querySelectorAll("[data-sb-mode]").forEach(b => {
+        b.classList.toggle("active", b.dataset.sbMode === state.viewMode);
+      });
+
+      const ta = $("markdown-textarea");
+      const article = $("wysiwyg-article");
+
+      if (!node || node.status === "missing" || bridge.pages[node.path] == null) {
+        ta.value = "";
+        ta.disabled = true;
+        article.innerHTML = `
+          <div class="missing-page-state">
+            <i data-lucide="file-warning" style="width:36px;height:36px;color:#D97706;margin-bottom:10px;"></i>
+            <h3 style="margin-bottom:6px;color:var(--text-primary);">磁盘文件缺失：<code>${escapeHtml(node ? node.path : "")}</code></h3>
+            <p style="margin-bottom:14px;">清单 <code>MyBook.mdset</code> 中存在此页面记录，但本地磁盘未找到对应 .md 文件。</p>
+            <button id="btn-recreate-missing" class="tb-btn primary" type="button">在磁盘重新创建此页面</button>
+          </div>
+        `;
+        const recBtn = $("btn-recreate-missing");
+        if (recBtn) {
+          recBtn.addEventListener("click", () => {
+            node.status = "ok";
+            bridge.pages[node.path] = `# ${node.title.replace(/（.*）/, "")}\n\n已重新创建该 Markdown 页面。`;
+            showToast(`已重建 ${node.path}`);
+            renderAll();
+          });
+        }
+        refreshIcons();
+        return;
+      }
+
+      const md = bridge.pages[node.path];
+      ta.disabled = state.isReadOnlyPreview;
+      if (ta.value !== md) ta.value = md;
+      syncSourceLineNumbers();
+
+      article.innerHTML = renderMarkdownToHtml(md, node.id);
+
+      // Bind interactive checkboxes in WYSIWYG
+      article.querySelectorAll('input[type="checkbox"][data-cb-idx]').forEach(cb => {
+        cb.addEventListener("change", () => {
+          if (state.isReadOnlyPreview) {
+            cb.checked = !cb.checked;
+            showToast("只读预览模式下不可修改");
+            return;
+          }
+          const idx = parseInt(cb.dataset.cbIdx, 10);
+          let cur = 0;
+          const updated = bridge.pages[node.path].replace(/^(\s*[-*]\s+)\[( |x|X)\]/gm, (m, pre, mark) => {
+            if (cur++ === idx) return `${pre}[${cb.checked ? "x" : " "}]`;
+            return m;
+          });
+          updateCurrentPageContent(updated);
+        });
+      });
+
+      // Bind cross-page links
+      article.querySelectorAll("a[data-page-link]").forEach(a => {
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          const targetPath = a.dataset.pageLink;
+          const all = bridge.flattenPages(bridge.manifest.pages);
+          const target = all.find(p => p.path === targetPath);
+          if (target) {
+            selectPage(target.id);
+          } else {
+            showToast(`死链提示：未找到目标页面 ${targetPath}`);
+          }
+        });
+      });
+
+      // Bind comment mark clicks
+      article.querySelectorAll(".comment-mark").forEach(mark => {
+        mark.addEventListener("click", () => {
+          state.activeCommentId = mark.dataset.commentId;
+          state.rightPanelOpen = true;
+          state.rightPanelTab = "comments";
+          renderEditor();
+          renderRightPanel();
+        });
+      });
+
+      // Contextual Banners
+      $("readonly-banner").classList.toggle("show", state.isReadOnlyPreview);
+      $("conflict-banner").classList.toggle("show", Boolean(state.conflictState));
+
+      refreshIcons();
+    }
+
+    function syncSourceLineNumbers() {
+      const ta = $("markdown-textarea");
+      const lines = (ta.value || "").split("\n").length;
+      const nums = [];
+      for (let i = 1; i <= Math.max(lines, 24); i++) nums.push(i);
+      $("line-numbers").textContent = nums.join("\n");
+      ta.style.height = "auto";
+      ta.style.height = Math.max(600, ta.scrollHeight + 24) + "px";
+    }
+
+    function updateCurrentPageContent(newMd, pushUndo = true) {
+      if (state.isReadOnlyPreview) {
+        showToast("当前为只读预览模式，请先恢复到本地工作目录");
+        return;
+      }
+      const node = findPageNode(bridge.manifest.pages, state.activePageId);
+      if (!node) return;
+      if (pushUndo) {
+        state.undoStack.push(bridge.pages[node.path] || "");
+        if (state.undoStack.length > 40) state.undoStack.shift();
+        state.redoStack = [];
+      }
+      bridge.pages[node.path] = newMd;
+      state.dirty = true;
+      updateSaveBadge();
+      renderEditor();
+      renderRightPanel();
+      if (state.leftSidebarTab === "outline") renderLeftSidebar();
+      updateStatusBar();
+    }
+
+    /* =========================================================================
+       Right Sidecar Panel (Comments + Assets Inspector + Backlinks)
+       ========================================================================= */
+    async function renderRightPanel() {
+      $("right-panel").classList.toggle("hidden", !state.rightPanelOpen);
+      document.querySelectorAll("[data-right-tab]").forEach(t => {
+        t.classList.toggle("active", t.dataset.rightTab === state.rightPanelTab);
+      });
+
+      const body = $("right-panel-body");
+      const allThreads = bridge.comments[state.activePageId] || [];
+      const unresolvedCnt = allThreads.filter(t => !t.resolved).length;
+      $("tb-comments-badge").textContent = unresolvedCnt;
+
+      if (state.rightPanelTab === "comments") {
+        const visible = allThreads.filter(t => state.showResolvedComments || !t.resolved);
+        body.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:11.5px;color:var(--text-secondary);">meta/comments.json (${visible.length})</span>
+            <button id="btn-panel-new-comment" class="r-btn r-btn-sm" type="button" style="color:var(--brand-primary);font-weight:600;">+ 新建批注</button>
+          </div>
+          ${visible.length ? visible.map(t => `
+            <div class="comment-card ${state.activeCommentId === t.id ? "active" : ""} ${t.resolved ? "resolved" : ""}" data-card-comment="${t.id}">
+              ${t.orphaned ? `<span class="comment-tag orphan">孤立批注 · 原锚点已漂移</span>` : ""}
+              ${t.resolved ? `<span class="comment-tag resolved">已解决</span>` : ""}
+              <div class="comment-quote">“${escapeHtml(t.anchor.quote)}”</div>
+              ${t.items.map(m => `
+                <div class="comment-msg">
+                  <div class="comment-msg-hdr"><strong>${escapeHtml(m.author)}</strong><span>${escapeHtml(m.createdAt)}</span></div>
+                  <div class="comment-msg-body">${escapeHtml(m.content)}</div>
+                </div>
+              `).join("")}
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                <button class="r-btn r-btn-sm" data-toggle-resolve="${t.id}" type="button">${t.resolved ? "重新打开" : "标记解决"}</button>
+                <button class="r-btn r-btn-sm" data-delete-comment="${t.id}" type="button" style="color:var(--danger);">删除</button>
+              </div>
+              <div class="comment-reply-row">
+                <input class="comment-reply-input" data-reply-input="${t.id}" type="text" placeholder="回复此批注..." />
+                <button class="r-btn r-btn-sm" data-reply-send="${t.id}" type="button" style="border:1px solid var(--border-subtle);">发送</button>
+              </div>
+            </div>
+          `).join("") : `<div style="padding:20px 8px;text-align:center;color:var(--text-muted);">当前页暂无批注。<br/>选中正文文字即可添加旁路批注。</div>`}
+        `;
+
+        $("btn-panel-new-comment").addEventListener("click", () => promptNewComment());
+        body.querySelectorAll("[data-card-comment]").forEach(c => {
+          c.addEventListener("click", (e) => {
+            if (e.target.closest("button, input")) return;
+            state.activeCommentId = c.dataset.cardComment;
+            renderEditor();
+            renderRightPanel();
+          });
+        });
+        body.querySelectorAll("[data-toggle-resolve]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const t = allThreads.find(x => x.id === btn.dataset.toggleResolve);
+            if (t) {
+              t.resolved = !t.resolved;
+              renderEditor();
+              renderRightPanel();
+              showToast(t.resolved ? "已标记为解决" : "已重新打开批注");
+            }
+          });
+        });
+        body.querySelectorAll("[data-delete-comment]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            bridge.comments[state.activePageId] = allThreads.filter(x => x.id !== btn.dataset.deleteComment);
+            renderEditor();
+            renderRightPanel();
+            showToast("已删除旁路批注");
+          });
+        });
+        body.querySelectorAll("[data-reply-send]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.replySend;
+            const inp = body.querySelector(`[data-reply-input="${id}"]`);
+            const val = inp ? inp.value.trim() : "";
+            if (!val) return;
+            const t = allThreads.find(x => x.id === id);
+            if (t) {
+              t.items.push({ id: "m-" + Date.now(), author: "我", content: val, createdAt: "刚刚" });
+              renderRightPanel();
+            }
+          });
+        });
+      } else if (state.rightPanelTab === "assets") {
+        const health = await bridge.scanHealth();
+        const keys = Object.keys(bridge.assets);
+        body.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:11.5px;color:var(--text-secondary);">托管资产 assets/ (${keys.length})</span>
+            ${health.orphanAssets.length ? `<button id="btn-clean-orphans-panel" class="r-btn r-btn-sm" type="button" style="color:var(--danger);">清理孤儿 (${health.orphanAssets.length})</button>` : ""}
+          </div>
+          ${keys.map(k => {
+            const a = bridge.assets[k];
+            const isOrphan = health.orphanAssets.includes(k);
+            return `
+              <div class="asset-card">
+                <img class="asset-thumb" src="${a.previewUrl}" alt="${k}" />
+                <div class="asset-meta">
+                  <span class="asset-name" title="${k}">${escapeHtml(k.replace("assets/", ""))}</span>
+                  <span class="status-chip ${isOrphan ? "orphan" : "ok"}">${isOrphan ? "孤儿图片" : "已引用"}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-muted);">
+                  <span>${(a.sizeBytes / 1024).toFixed(1)} KB</span>
+                  <button class="r-btn r-btn-sm" data-insert-asset="${k}" type="button">插入当前页</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        `;
+        const cleanBtn = $("btn-clean-orphans-panel");
+        if (cleanBtn) {
+          cleanBtn.addEventListener("click", () => {
+            health.orphanAssets.forEach(k => delete bridge.assets[k]);
+            showToast(`已清理 ${health.orphanAssets.length} 个未引用的孤儿图片`);
+            renderRightPanel();
+          });
+        }
+        body.querySelectorAll("[data-insert-asset]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const p = btn.dataset.insertAsset;
+            insertAtCursor(`\n![托管图片](../${p})\n`);
+            showToast(`已插入 ../${p}`);
+          });
+        });
+      } else {
+        // Backlinks
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        const all = bridge.flattenPages(bridge.manifest.pages);
+        const links = [];
+        if (node) {
+          for (const p of all) {
+            if (p.id === node.id) continue;
+            const c = bridge.pages[p.path] || "";
+            if (c.includes(node.path)) links.push(p);
+          }
+        }
+        body.innerHTML = `
+          <div style="font-size:11.5px;color:var(--text-secondary);">引用当前页的反向链接 (${links.length})</div>
+          ${links.length ? links.map(p => `
+            <div class="comment-card" style="cursor:pointer;" data-backlink-id="${p.id}">
+              <div style="font-weight:600;margin-bottom:3px;">${escapeHtml(p.title)}</div>
+              <div style="font-size:11px;font-family:var(--code-font);color:var(--text-muted);">${escapeHtml(p.path)}</div>
+            </div>
+          `).join("") : `<div style="padding:20px 8px;text-align:center;color:var(--text-muted);">暂无其他页面链接到当前页。</div>`}
+        `;
+        body.querySelectorAll("[data-backlink-id]").forEach(el => {
+          el.addEventListener("click", () => selectPage(el.dataset.backlinkId));
+        });
+      }
+    }
+
+    /* =========================================================================
+       Status Bar & Appearance
+       ========================================================================= */
+    function updateStatusBar() {
+      const flat = bridge.flattenPages(bridge.manifest.pages);
+      const idx = Math.max(0, flat.findIndex(p => p.id === state.activePageId));
+      const curNode = flat[idx];
+      const curWords = curNode ? countWords(bridge.pages[curNode.path]) : 0;
+      const totalWords = flat.reduce((acc, p) => acc + countWords(bridge.pages[p.path]), 0);
+
+      $("sb-page-pos").textContent = `第 ${idx + 1} 页，共 ${flat.length} 页`;
+      $("sb-word-count").textContent = `本页 ${curWords.toLocaleString()} 字 / 整集 ${totalWords.toLocaleString()} 字`;
+      $("sb-zoom-reset").textContent = `${state.zoom}%`;
+      $("sb-zoom-slider").value = state.zoom;
+      const wMap = { narrow: "窄栏 720px", standard: "标准栏宽", full: "全宽 100%" };
+      $("sb-width-cycle").textContent = wMap[state.layoutWidth];
+    }
+
+    function updateSaveBadge() {
+      $("save-dot").classList.toggle("dirty", state.dirty);
+      $("save-status-label").textContent = state.dirty ? "未保存" : "已保存";
+    }
+
+    function applyAppearanceTokens() {
+      document.documentElement.setAttribute("data-appearance", state.appearance);
+      document.documentElement.setAttribute("data-doc-theme", state.docTheme);
+      document.documentElement.setAttribute("data-font-preset", state.fontPreset);
+      document.documentElement.style.setProperty("--doc-line-height", state.lineHeight);
+    }
+
+    function selectPage(pageId) {
+      state.activePageId = pageId;
+      state.activeCommentId = null;
+      state.conflictState = null;
+      renderLeftSidebar();
+      renderEditor();
+      renderRightPanel();
+      updateStatusBar();
+    }
+
+    function createNewPage(parentId) {
+      const id = "p-" + Date.now();
+      const num = bridge.flattenPages(bridge.manifest.pages).length + 1;
+      const slug = `page-${num}`;
+      const newNode = { id, title: `新页面 ${num}`, path: `pages/${slug}.md`, status: "ok" };
+      bridge.pages[newNode.path] = `# 新页面 ${num}\n\n在此开始编写纯净 Markdown 内容。`;
+      if (parentId) {
+        const parent = findPageNode(bridge.manifest.pages, parentId);
+        if (parent) {
+          parent.children = parent.children || [];
+          parent.children.push(newNode);
+        }
+      } else {
+        bridge.manifest.pages.push(newNode);
+      }
+      bridge.saveManifest(bridge.manifest);
+      selectPage(id);
+      showToast(`已新建 ${newNode.path}`);
+    }
+
+    /* =========================================================================
+       Markdown Editing Helpers
+       ========================================================================= */
+    function insertAtCursor(snippet) {
+      const node = findPageNode(bridge.manifest.pages, state.activePageId);
+      if (!node || bridge.pages[node.path] == null) return;
+      const ta = $("markdown-textarea");
+      const cur = bridge.pages[node.path];
+      if (state.viewMode !== "wysiwyg" && ta.selectionStart !== undefined) {
+        const s = ta.selectionStart, e = ta.selectionEnd;
+        const next = cur.slice(0, s) + snippet + cur.slice(e);
+        updateCurrentPageContent(next);
+        ta.focus();
+        ta.setSelectionRange(s + snippet.length, s + snippet.length);
+      } else {
+        updateCurrentPageContent(cur + (cur.endsWith("\n") ? "" : "\n") + snippet);
+      }
+    }
+
+    function wrapSelection(token) {
+      const node = findPageNode(bridge.manifest.pages, state.activePageId);
+      if (!node || bridge.pages[node.path] == null) return;
+      const ta = $("markdown-textarea");
+      const cur = bridge.pages[node.path];
+      if (state.viewMode !== "wysiwyg" && ta.selectionStart !== ta.selectionEnd) {
+        const s = ta.selectionStart, e = ta.selectionEnd;
+        const sel = cur.slice(s, e);
+        updateCurrentPageContent(cur.slice(0, s) + token + sel + token + cur.slice(e));
+      } else {
+        insertAtCursor(`${token}示例文本${token}`);
+      }
+    }
+
+    function prefixLine(prefix) {
+      insertAtCursor(`\n${prefix}新条目`);
+    }
+
+    function applyHeading(level) {
+      const hashes = level === 0 ? "" : "#".repeat(level) + " ";
+      insertAtCursor(`\n${hashes}新标题`);
+    }
+
+    /* =========================================================================
+       Backstage View (Milestone 3)
+       ========================================================================= */
+    async function renderBackstage() {
+      document.querySelectorAll(".bs-nav-item").forEach(b => {
+        b.classList.toggle("active", b.dataset.bsView === state.backstageView);
+      });
+      const main = $("bs-main");
+      const health = await bridge.scanHealth();
+
+      if (state.backstageView === "home") {
+        main.innerHTML = `
+          <h2 style="font-size:20px;margin-bottom:6px;">文件与工作区管理</h2>
+          <p style="color:var(--text-secondary);margin-bottom:18px;">工作区采用普通本地目录 + <code>.mdset</code> 清单，保证零延迟落盘与 Git 友好。</p>
+          <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap;">
+            <button id="bs-new-ws" class="tb-btn primary" type="button"><i data-lucide="folder-plus" style="width:14px;height:14px;"></i> 新建空白文档集</button>
+            <button id="bs-open-export" class="tb-btn" type="button"><i data-lucide="package" style="width:14px;height:14px;"></i> 导出 *.mdset.zip</button>
+            <button id="bs-open-restore" class="tb-btn" type="button"><i data-lucide="archive-restore" style="width:14px;height:14px;"></i> 导入/解密归档包</button>
+          </div>
+          <h3 style="font-size:14px;color:var(--text-secondary);">最近打开的工作区</h3>
+          <div class="bs-card-grid">
+            ${recentWorkspaces.map((w, idx) => `
+              <div class="bs-card" data-open-recent="${idx}">
+                <h4>${escapeHtml(w.title)}</h4>
+                <p style="font-family:var(--code-font);font-size:11px;margin-bottom:8px;">${escapeHtml(w.path)}</p>
+                <p>${w.pages} 个页面 · ${w.updated}</p>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        $("bs-new-ws").addEventListener("click", () => {
+          bridge.manifest.title = "未命名文档集";
+          bridge.manifest.pages = [{ id: "p-1", title: "01. 首页", path: "pages/index.md", status: "ok" }];
+          bridge.pages["pages/index.md"] = "# 新建文档集\n\n开始撰写你的第一个逻辑分页。";
+          bridge.unfiledPaths = [];
+          $("project-title-text").textContent = bridge.manifest.title;
+          $("backstage-overlay").classList.remove("open");
+          selectPage("p-1");
+          showToast("已创建全新文档集工作区");
+        });
+        $("bs-open-export").addEventListener("click", () => {
+          $("backstage-overlay").classList.remove("open");
+          openExportModal();
+        });
+        $("bs-open-restore").addEventListener("click", () => {
+          $("backstage-overlay").classList.remove("open");
+          openRestoreModal();
+        });
+        main.querySelectorAll("[data-open-recent]").forEach(card => {
+          card.addEventListener("click", () => {
+            const w = recentWorkspaces[parseInt(card.dataset.openRecent, 10)];
+            bridge.manifest.title = w.title;
+            $("project-title-text").textContent = w.title;
+            $("backstage-overlay").classList.remove("open");
+            showToast(`已切换工作区：${w.title}`);
+          });
+        });
+      } else if (state.backstageView === "export") {
+        $("backstage-overlay").classList.remove("open");
+        openExportModal();
+        return;
+      } else if (state.backstageView === "restore") {
+        $("backstage-overlay").classList.remove("open");
+        openRestoreModal();
+        return;
+      } else if (state.backstageView === "health") {
+        main.innerHTML = `
+          <h2 style="font-size:20px;margin-bottom:6px;">文档集健康维护</h2>
+          <p style="color:var(--text-secondary);margin-bottom:16px;">当前本地绝对路径：<code>D:/Docs/MDSetHandbook/MyBook.mdset</code></p>
+          <div class="stat-row" style="max-width:560px;margin-bottom:18px;">
+            <div class="stat-tile"><div class="stat-tile-val">${bridge.flattenPages(bridge.manifest.pages).length}</div><div class="stat-tile-lbl">页面总数</div></div>
+            <div class="stat-tile"><div class="stat-tile-val" style="color:#CA8A04;">${health.brokenLinks.length}</div><div class="stat-tile-lbl">失效跨页死链</div></div>
+            <div class="stat-tile"><div class="stat-tile-val" style="color:var(--danger);">${health.orphanAssets.length}</div><div class="stat-tile-lbl">未引用孤儿图片</div></div>
+          </div>
+          <button id="bs-clean-orphans" class="tb-btn primary" type="button" ${health.orphanAssets.length ? "" : "disabled"}>一键清理孤儿图片 (${health.orphanAssets.length})</button>
+        `;
+        $("bs-clean-orphans").addEventListener("click", () => {
+          health.orphanAssets.forEach(k => delete bridge.assets[k]);
+          showToast(`已清理 ${health.orphanAssets.length} 个孤儿图片`);
+          renderBackstage();
+          renderRightPanel();
+        });
+      }
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       Modals: Export, Restore, Stats, Global Replace, New Comment
+       ========================================================================= */
+    async function openExportModal() {
+      const health = await bridge.scanHealth();
+      const pages = bridge.flattenPages(bridge.manifest.pages).filter(p => p.status !== "missing");
+      $("exp-page-cnt").textContent = pages.length;
+      $("exp-asset-cnt").textContent = health.referencedAssets.length;
+      $("exp-orphan-cnt").textContent = health.orphanAssets.length;
+      $("export-modal").classList.add("open");
+    }
+
+    function openRestoreModal() {
+      $("restore-pwd").value = "";
+      $("restore-pwd-error").classList.remove("show");
+      $("restore-modal").classList.add("open");
+    }
+
+    function promptNewComment(prefillQuote) {
+      const quote = prefillQuote || state.selectedQuoteForComment || "当前段落锚点";
+      $("info-modal-title").textContent = "新建旁路批注（不污染正文 .md）";
+      $("info-modal-body").innerHTML = `
+        <div class="form-field">
+          <label>锚定引用文本</label>
+          <input id="nc-quote" class="form-input" type="text" value="${escapeHtml(quote)}" />
+        </div>
+        <div class="form-field">
+          <label>批注内容</label>
+          <textarea id="nc-content" class="form-input" style="height:84px;padding:8px;resize:vertical;" placeholder="输入审阅意见..."></textarea>
+        </div>
+      `;
+      $("info-modal-ftr").innerHTML = `
+        <button class="tb-btn" data-close-modal="info-modal" type="button">取消</button>
+        <button id="nc-submit" class="tb-btn primary" type="button">保存至 meta/comments.json</button>
+      `;
+      $("info-modal").classList.add("open");
+      $("nc-content").focus();
+      $("nc-submit").addEventListener("click", () => {
+        const q = $("nc-quote").value.trim() || "段落批注";
+        const content = $("nc-content").value.trim();
+        if (!content) return;
+        bridge.comments[state.activePageId] = bridge.comments[state.activePageId] || [];
+        const newId = "c-" + Date.now();
+        bridge.comments[state.activePageId].unshift({
+          id: newId,
+          pageId: state.activePageId,
+          anchor: { quote: q, prefix: "", suffix: "", fromOffset: 0, toOffset: q.length },
+          resolved: false,
+          orphaned: false,
+          items: [{ id: "m-" + Date.now(), author: "我", content, createdAt: "刚刚" }]
+        });
+        state.activeCommentId = newId;
+        state.rightPanelOpen = true;
+        state.rightPanelTab = "comments";
+        $("info-modal").classList.remove("open");
+        renderEditor();
+        renderRightPanel();
+        showToast("已保存旁路批注，正文保持纯文本无污染");
+      });
+    }
+
+    function openStatsModal() {
+      const flat = bridge.flattenPages(bridge.manifest.pages);
+      const maxW = Math.max(1, ...flat.map(p => countWords(bridge.pages[p.path])));
+      const totalBytes = Object.values(bridge.assets).reduce((a, b) => a + b.sizeBytes, 0);
+      $("info-modal-title").textContent = "整集字数与资产统计卡";
+      $("info-modal-body").innerHTML = `
+        <div class="stat-row">
+          <div class="stat-tile"><div class="stat-tile-val">${flat.length}</div><div class="stat-tile-lbl">逻辑页面数</div></div>
+          <div class="stat-tile"><div class="stat-tile-val">${Object.keys(bridge.assets).length}</div><div class="stat-tile-lbl">托管图片总数</div></div>
+          <div class="stat-tile"><div class="stat-tile-val">${(totalBytes / 1024).toFixed(1)} KB</div><div class="stat-tile-lbl">资产占用体积</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+          ${flat.map(p => {
+            const w = countWords(bridge.pages[p.path]);
+            const pct = Math.round((w / maxW) * 100);
+            return `
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+                  <span>${escapeHtml(p.title)}</span><strong>${w} 字</strong>
+                </div>
+                <div style="height:7px;background:var(--bg-subtle-fill);border-radius:99px;overflow:hidden;">
+                  <div style="width:${pct}%;height:100%;background:var(--brand-primary);border-radius:99px;"></div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+      $("info-modal-ftr").innerHTML = `<button class="tb-btn primary" data-close-modal="info-modal" type="button">关闭</button>`;
+      $("info-modal").classList.add("open");
+    }
+
+    function openGlobalReplaceModal() {
+      $("info-modal-title").textContent = "跨页全局查找替换";
+      $("info-modal-body").innerHTML = `
+        <div class="form-field"><label>查找文本</label><input id="gr-find" class="form-input" type="text" placeholder="例如：Markdown" /></div>
+        <div class="form-field"><label>替换为</label><input id="gr-rep" class="form-input" type="text" placeholder="输入替换内容..." /></div>
+      `;
+      $("info-modal-ftr").innerHTML = `
+        <button class="tb-btn" data-close-modal="info-modal" type="button">取消</button>
+        <button id="gr-run" class="tb-btn primary" type="button">在整集全部页面中替换</button>
+      `;
+      $("info-modal").classList.add("open");
+      $("gr-run").addEventListener("click", () => {
+        const f = $("gr-find").value;
+        const r = $("gr-rep").value;
+        if (!f) return;
+        let total = 0;
+        for (const path of Object.keys(bridge.pages)) {
+          const parts = bridge.pages[path].split(f);
+          if (parts.length > 1) {
+            total += parts.length - 1;
+            bridge.pages[path] = parts.join(r);
+          }
+        }
+        $("info-modal").classList.remove("open");
+        renderEditor();
+        updateStatusBar();
+        showToast(`跨页替换完成：共替换 ${total} 处`);
+      });
+    }
+
+    /* =========================================================================
+       Popovers (Table Grid, Code Lang, Callout, Cross-Page Link, Mode)
+       ========================================================================= */
+    function openPopover(type, anchorEl) {
+      const pop = $("shared-popover");
+      const rect = anchorEl.getBoundingClientRect();
+      pop.style.top = (rect.bottom + 4) + "px";
+      pop.style.left = Math.min(rect.left, window.innerWidth - 220) + "px";
+
+      if (type === "table") {
+        let cells = "";
+        for (let r = 1; r <= 5; r++) {
+          for (let c = 1; c <= 6; c++) {
+            cells += `<div class="table-cell-pick" data-r="${r}" data-c="${c}"></div>`;
+          }
+        }
+        pop.innerHTML = `<div id="table-dim-lbl" style="font-size:11px;color:var(--text-secondary);">插入表格：选择行列</div><div class="table-grid">${cells}</div>`;
+        pop.querySelectorAll(".table-cell-pick").forEach(cell => {
+          cell.addEventListener("mouseenter", () => {
+            const rr = +cell.dataset.r, cc = +cell.dataset.c;
+            $("table-dim-lbl").textContent = `插入 ${rr} × ${cc} Markdown 表格`;
+            pop.querySelectorAll(".table-cell-pick").forEach(x => {
+              x.classList.toggle("hl", +x.dataset.r <= rr && +x.dataset.c <= cc);
+            });
+          });
+          cell.addEventListener("click", () => {
+            const rr = +cell.dataset.r, cc = +cell.dataset.c;
+            const hdr = "| " + Array.from({ length: cc }, (_, i) => `列 ${i + 1}`).join(" | ") + " |";
+            const sep = "| " + Array.from({ length: cc }, () => "---").join(" | ") + " |";
+            const rows = Array.from({ length: rr }, () => "| " + Array.from({ length: cc }, () => "内容").join(" | ") + " |").join("\n");
+            insertAtCursor(`\n${hdr}\n${sep}\n${rows}\n`);
+            pop.classList.remove("open");
+          });
+        });
+      } else if (type === "code") {
+        const langs = ["csharp", "typescript", "json", "bash", "sql"];
+        pop.innerHTML = langs.map(l => `<button class="menu-item" data-code-lang="${l}" type="button"><code>${l}</code> 代码块</button>`).join("");
+        pop.querySelectorAll("[data-code-lang]").forEach(b => {
+          b.addEventListener("click", () => {
+            insertAtCursor(`\n\`\`\`${b.dataset.codeLang}\n// 在此编写 ${b.dataset.codeLang} 代码\n\`\`\`\n`);
+            pop.classList.remove("open");
+          });
+        });
+      } else if (type === "callout") {
+        const types = [
+          { t: "info", lbl: "Info 信息提示" },
+          { t: "tip", lbl: "Tip 最佳实践" },
+          { t: "warning", lbl: "Warning 注意事项" },
+          { t: "danger", lbl: "Danger 危险警告" }
+        ];
+        pop.innerHTML = types.map(x => `<button class="menu-item" data-callout="${x.t}" type="button">${x.lbl}</button>`).join("");
+        pop.querySelectorAll("[data-callout]").forEach(b => {
+          b.addEventListener("click", () => {
+            insertAtCursor(`\n:::${b.dataset.callout} 提示标题\n在此输入 Callout 正文内容。\n:::\n`);
+            pop.classList.remove("open");
+          });
+        });
+      } else if (type === "pagelink") {
+        const flat = bridge.flattenPages(bridge.manifest.pages);
+        pop.innerHTML = flat.map(p => `<button class="menu-item" data-plink-path="${p.path}" data-plink-title="${escapeHtml(p.title)}" type="button">${escapeHtml(p.title)}</button>`).join("");
+        pop.querySelectorAll("[data-plink-path]").forEach(b => {
+          b.addEventListener("click", () => {
+            insertAtCursor(`[${b.dataset.plinkTitle}](${b.dataset.plinkPath})`);
+            pop.classList.remove("open");
+          });
+        });
+      } else if (type === "mode") {
+        const modes = [
+          { m: "wysiwyg", lbl: "所见即所得（默认）" },
+          { m: "source", lbl: "纯 Markdown 源码" },
+          { m: "split", lbl: "左右分栏对比" }
+        ];
+        pop.innerHTML = modes.map(x => `<button class="menu-item" data-pick-mode="${x.m}" type="button">${x.lbl}</button>`).join("");
+        pop.querySelectorAll("[data-pick-mode]").forEach(b => {
+          b.addEventListener("click", () => {
+            state.viewMode = b.dataset.pickMode;
+            pop.classList.remove("open");
+            renderRibbon();
+            renderEditor();
+          });
+        });
+      }
+      pop.classList.add("open");
+    }
+
+    /* =========================================================================
+       Command Dispatcher & Global Search (Alt+Q)
+       ========================================================================= */
+    async function runCommand(cmd) {
+      if (cmd === "paste-image") {
+        const uri = MOCK_ASSETS_STORE["assets/8f3a1c_architecture.svg"].previewUrl;
+        const res = await bridge.saveAsset("clipboard_shot.svg", uri, 14800);
+        insertAtCursor(`\n![粘贴截图](../${res.relativePath})\n`);
+        renderRightPanel();
+        showToast(`已自动托管粘贴图片至 ${res.relativePath}`);
+      } else if (cmd === "copy-md") {
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        copyToClipboard(node ? (bridge.pages[node.path] || "") : "");
+        showToast("已复制当前页纯 Markdown 源码");
+      } else if (cmd === "copy-html") {
+        copyToClipboard($("wysiwyg-article").innerHTML);
+        showToast("已复制当前页富文本 HTML");
+      } else if (cmd === "insert-link") {
+        insertAtCursor("[链接文字](https://example.com)");
+      } else if (cmd === "clear-format") {
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        if (node && bridge.pages[node.path]) {
+          updateCurrentPageContent(bridge.pages[node.path].replace(/(\*\*|~~|==)/g, ""));
+          showToast("已清除行内强调标记");
+        }
+      } else if (cmd === "indent") {
+        insertAtCursor("  ");
+      } else if (cmd === "outdent") {
+        showToast("已减少当前段落缩进");
+      } else if (cmd === "open-find") {
+        $("find-bar").classList.add("open");
+        $("find-input").focus();
+      } else if (cmd === "open-global-replace") {
+        openGlobalReplaceModal();
+      } else if (cmd === "undo") {
+        if (!state.undoStack.length) { showToast("没有可撤销的步骤"); return; }
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        state.redoStack.push(bridge.pages[node.path] || "");
+        updateCurrentPageContent(state.undoStack.pop(), false);
+      } else if (cmd === "redo") {
+        if (!state.redoStack.length) { showToast("没有可重做的步骤"); return; }
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        state.undoStack.push(bridge.pages[node.path] || "");
+        updateCurrentPageContent(state.redoStack.pop(), false);
+      } else if (cmd === "insert-local-image") {
+        $("hidden-image-input").click();
+      } else if (cmd === "insert-attachment") {
+        insertAtCursor("[项目规范附件.pdf](../assets/spec_v1.pdf)");
+      } else if (cmd === "insert-hr") {
+        insertAtCursor("\n---\n");
+      } else if (cmd === "insert-mermaid") {
+        insertAtCursor("\n```mermaid\nflowchart LR\n  Start[开始] --> Edit[流式编辑] --> Export[导出 mdset.zip]\n```\n");
+      } else if (cmd === "insert-latex") {
+        insertAtCursor("\n$$E = mc^2 + \\sum_{i=1}^{n} x_i$$\n");
+      } else if (cmd === "new-sibling-page") {
+        createNewPage(null);
+      } else if (cmd === "new-child-page") {
+        createNewPage(state.activePageId);
+      } else if (cmd === "preview-pdf-rules") {
+        showToast(`PDF 导出规则已生效：每页分页=${state.exportPrintRules.pageBreakPerMd ? "开" : "关"}，页眉页脚=${state.exportPrintRules.headerFooter ? "开" : "关"}`);
+      } else if (cmd === "insert-toc") {
+        insertAtCursor("\n[TOC]\n");
+        showToast("已插入当前页目录 [TOC]");
+      } else if (cmd === "generate-index-page") {
+        const flat = bridge.flattenPages(bridge.manifest.pages);
+        const list = flat.map((p, i) => `${i + 1}. [${p.title}](${p.path})`).join("\n");
+        const id = "p-toc-" + Date.now();
+        bridge.pages["pages/toc-index.md"] = `# 整集目录汇总\n\n${list}`;
+        bridge.manifest.pages.unshift({ id, title: "00. 整集目录汇总", path: "pages/toc-index.md", status: "ok" });
+        selectPage(id);
+        showToast("已生成整集目录汇总页");
+      } else if (cmd === "insert-footnote") {
+        insertAtCursor("[^1]\n\n[^1]: 此处填写脚注说明。");
+      } else if (cmd === "open-backlinks") {
+        state.rightPanelOpen = true;
+        state.rightPanelTab = "backlinks";
+        renderRightPanel();
+      } else if (cmd === "new-comment") {
+        promptNewComment();
+      } else if (cmd === "prev-comment" || cmd === "next-comment") {
+        const list = bridge.comments[state.activePageId] || [];
+        if (!list.length) { showToast("当前页暂无批注"); return; }
+        const curIdx = list.findIndex(x => x.id === state.activeCommentId);
+        const nextIdx = cmd === "next-comment"
+          ? (curIdx + 1) % list.length
+          : (curIdx - 1 + list.length) % list.length;
+        state.activeCommentId = list[nextIdx].id;
+        state.rightPanelOpen = true;
+        state.rightPanelTab = "comments";
+        renderEditor();
+        renderRightPanel();
+      } else if (cmd === "toggle-resolved") {
+        state.showResolvedComments = !state.showResolvedComments;
+        renderRibbon();
+        renderEditor();
+        renderRightPanel();
+      } else if (cmd === "scan-broken-links") {
+        const h = await bridge.scanHealth();
+        $("info-modal-title").textContent = "死链检查报告";
+        $("info-modal-body").innerHTML = h.brokenLinks.length
+          ? h.brokenLinks.map(b => `<div class="comment-card"><strong>${escapeHtml(b.pageTitle)}</strong> 引用了不存在的目标：<code>${escapeHtml(b.target)}</code></div>`).join("")
+          : `<div style="color:var(--success);font-weight:600;">未发现失效跨页链接，文档集引用健康。</div>`;
+        $("info-modal-ftr").innerHTML = `<button class="tb-btn primary" data-close-modal="info-modal" type="button">确定</button>`;
+        $("info-modal").classList.add("open");
+      } else if (cmd === "scan-orphans") {
+        state.rightPanelOpen = true;
+        state.rightPanelTab = "assets";
+        renderRightPanel();
+        showToast("已在右侧资源检查器高亮孤儿图片");
+      } else if (cmd === "open-stats") {
+        openStatsModal();
+      } else if (cmd === "toggle-left") {
+        state.leftSidebarOpen = !state.leftSidebarOpen;
+        renderLeftSidebar();
+        renderRibbon();
+      } else if (cmd === "toggle-right") {
+        state.rightPanelOpen = !state.rightPanelOpen;
+        renderRightPanel();
+        renderRibbon();
+      } else if (cmd === "enter-focus") {
+        document.body.classList.add("focus-mode");
+        showToast("已进入沉浸专注模式，按 Esc 退出");
+      } else if (cmd === "zoom-100") {
+        state.zoom = 100;
+        renderEditor();
+        updateStatusBar();
+      } else if (cmd === "simulate-conflict") {
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        if (!node || !bridge.pages[node.path]) return;
+        state.dirty = true;
+        updateSaveBadge();
+        state.conflictState = {
+          diskContent: bridge.pages[node.path] + "\n\n> [外部编辑器补充] 磁盘文件于 10:42 被 VS Code 追加了此段修订记录。"
+        };
+        renderEditor();
+        showToast("已触发外部文件冲突横幅");
+      } else if (cmd === "simulate-readonly") {
+        state.isReadOnlyPreview = !state.isReadOnlyPreview;
+        renderEditor();
+        showToast(state.isReadOnlyPreview ? "已切换为 *.mdset.zip 只读预览态" : "已恢复可编辑态");
+      }
+    }
+
+    function renderGlobalSearch(query) {
+      const box = $("global-search-results");
+      const q = query.trim().toLowerCase();
+      if (!q) { box.classList.remove("open"); return; }
+
+      const commands = [
+        { label: "导出分发包 (*.mdset.zip)", sub: "打包并可选 AES-256-GCM 加密", fn: () => openExportModal() },
+        { label: "导入/恢复加密归档包", sub: "打开解密弹窗", fn: () => openRestoreModal() },
+        { label: "切换暗黑 / 浅色模式", sub: "Fluent 2 外观令牌", fn: () => { state.appearance = state.appearance === "dark" ? "light" : "dark"; applyAppearanceTokens(); renderRibbon(); } },
+        { label: "模拟外部文件冲突横幅", sub: "测试 Diff 对比", fn: () => runCommand("simulate-conflict") },
+        { label: "打开整集统计卡", sub: "按页字数与资产统计", fn: () => openStatsModal() }
+      ].filter(c => c.label.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q));
+
+      const pageHits = bridge.flattenPages(bridge.manifest.pages).filter(p => {
+        const body = (bridge.pages[p.path] || "").toLowerCase();
+        return p.title.toLowerCase().includes(q) || body.includes(q);
+      });
+
+      box.innerHTML = `
+        ${commands.length ? `<div class="gs-section-title">快捷命令</div>` + commands.map((c, i) => `
+          <div class="gs-item" data-gs-cmd="${i}">
+            <span>${escapeHtml(c.label)}</span>
+            <span class="gs-item-sub">${escapeHtml(c.sub)}</span>
+          </div>
+        `).join("") : ""}
+        ${pageHits.length ? `<div class="gs-section-title">匹配页面</div>` + pageHits.map(p => `
+          <div class="gs-item" data-gs-page="${p.id}">
+            <span>${escapeHtml(p.title)}</span>
+            <span class="gs-item-sub">${escapeHtml(p.path)}</span>
+          </div>
+        `).join("") : ""}
+        ${(!commands.length && !pageHits.length) ? `<div style="padding:12px;text-align:center;color:var(--text-muted);">未找到与 “${escapeHtml(query)}” 相关的命令或页面</div>` : ""}
+      `;
+
+      box.querySelectorAll("[data-gs-cmd]").forEach(el => {
+        el.addEventListener("click", () => {
+          commands[+el.dataset.gsCmd].fn();
+          box.classList.remove("open");
+          $("global-search-input").value = "";
+        });
+      });
+      box.querySelectorAll("[data-gs-page]").forEach(el => {
+        el.addEventListener("click", () => {
+          selectPage(el.dataset.gsPage);
+          box.classList.remove("open");
+          $("global-search-input").value = "";
+        });
+      });
+      box.classList.add("open");
+    }
+
+    /* =========================================================================
+       Event Binding & Initialization
+       ========================================================================= */
+    function bindGlobalEvents() {
+      // Tab switching
+      $("ribbon-tabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".ribbon-tab");
+        if (!btn) return;
+        const tab = btn.dataset.tab;
+        if (tab === "file") {
+          state.backstageView = "home";
+          $("backstage-overlay").classList.add("open");
+          renderBackstage();
+          return;
+        }
+        state.activeTab = tab;
+        renderRibbon();
+      });
+
+      // Ribbon delegated clicks
+      $("ribbon-card").addEventListener("click", (e) => {
+        const btn = e.target.closest("button, input");
+        if (!btn) return;
+        if (btn.dataset.cmd) runCommand(btn.dataset.cmd);
+        if (btn.dataset.wrap) wrapSelection(btn.dataset.wrap);
+        if (btn.dataset.prefix) prefixLine(btn.dataset.prefix);
+        if (btn.dataset.docThemeBtn) {
+          state.docTheme = btn.dataset.docThemeBtn;
+          bridge.manifest.theme = state.docTheme;
+          applyAppearanceTokens();
+          renderRibbon();
+          renderEditor();
+        }
+        if (btn.dataset.width) {
+          state.layoutWidth = btn.dataset.width;
+          bridge.manifest.layoutWidth = state.layoutWidth;
+          renderRibbon();
+          renderEditor();
+          updateStatusBar();
+        }
+        if (btn.dataset.appearanceBtn) {
+          state.appearance = btn.dataset.appearanceBtn;
+          applyAppearanceTokens();
+          renderRibbon();
+        }
+        if (btn.dataset.fontBtn) {
+          state.fontPreset = btn.dataset.fontBtn;
+          applyAppearanceTokens();
+          renderRibbon();
+        }
+        if (btn.dataset.lhBtn) {
+          state.lineHeight = btn.dataset.lhBtn;
+          applyAppearanceTokens();
+          renderRibbon();
+        }
+        if (btn.dataset.modeBtn) {
+          state.viewMode = btn.dataset.modeBtn;
+          renderRibbon();
+          renderEditor();
+        }
+        if (btn.dataset.popover) {
+          e.stopPropagation();
+          openPopover(btn.dataset.popover, btn);
+        }
+        if (btn.dataset.printRule) {
+          state.exportPrintRules[btn.dataset.printRule] = btn.checked;
+        }
+      });
+
+      // Titlebar controls
+      $("project-title-btn").addEventListener("click", () => {
+        state.backstageView = "home";
+        $("backstage-overlay").classList.add("open");
+        renderBackstage();
+      });
+      $("save-status-btn").addEventListener("click", () => {
+        state.dirty = false;
+        updateSaveBadge();
+        showToast("已保存当前页与项目清单（零延迟落盘）");
+      });
+      $("tb-comments-btn").addEventListener("click", () => {
+        state.rightPanelOpen = !state.rightPanelOpen;
+        state.rightPanelTab = "comments";
+        renderRightPanel();
+        renderRibbon();
+      });
+      $("tb-mode-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openPopover("mode", e.currentTarget);
+      });
+      $("tb-export-btn").addEventListener("click", () => openExportModal());
+      $("quick-theme-toggle").addEventListener("click", () => {
+        state.appearance = state.appearance === "dark" ? "light" : "dark";
+        applyAppearanceTokens();
+        renderRibbon();
+      });
+
+      // Global Search
+      $("global-search-input").addEventListener("input", (e) => renderGlobalSearch(e.target.value));
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".search-shell")) $("global-search-results").classList.remove("open");
+        if (!e.target.closest("#shared-popover") && !e.target.closest("[data-popover]") && !e.target.closest("#tb-mode-btn")) {
+          $("shared-popover").classList.remove("open");
+        }
+      });
+
+      // Left & Right panel tabs
+      document.querySelectorAll("[data-sidebar-tab]").forEach(b => {
+        b.addEventListener("click", () => {
+          state.leftSidebarTab = b.dataset.sidebarTab;
+          renderLeftSidebar();
+        });
+      });
+      document.querySelectorAll("[data-right-tab]").forEach(b => {
+        b.addEventListener("click", () => {
+          state.rightPanelTab = b.dataset.rightTab;
+          renderRightPanel();
+        });
+      });
+
+      // Sidebar drag resizer (240px ~ 360px)
+      const resizer = $("sidebar-resizer");
+      let resizing = false;
+      resizer.addEventListener("mousedown", () => { resizing = true; resizer.classList.add("dragging"); });
+      window.addEventListener("mousemove", (e) => {
+        if (!resizing) return;
+        const w = Math.max(240, Math.min(360, e.clientX));
+        $("left-sidebar").style.width = w + "px";
+      });
+      window.addEventListener("mouseup", () => {
+        if (resizing) { resizing = false; resizer.classList.remove("dragging"); }
+      });
+
+      // Markdown source textarea live sync
+      $("markdown-textarea").addEventListener("input", (e) => {
+        updateCurrentPageContent(e.target.value);
+      });
+
+      // WYSIWYG text selection -> floating "Add Sidecar Comment" pill
+      $("wysiwyg-article").addEventListener("mouseup", () => {
+        const sel = window.getSelection();
+        const text = sel ? sel.toString().trim() : "";
+        const pill = $("selection-comment-pill");
+        if (text.length >= 2 && text.length <= 80) {
+          state.selectedQuoteForComment = text;
+          const rect = sel.getRangeAt(0).getBoundingClientRect();
+          pill.style.top = Math.max(48, rect.top - 36) + "px";
+          pill.style.left = Math.min(window.innerWidth - 150, rect.left) + "px";
+          pill.classList.add("show");
+        } else {
+          pill.classList.remove("show");
+        }
+      });
+      $("btn-add-selection-comment").addEventListener("click", () => {
+        $("selection-comment-pill").classList.remove("show");
+        promptNewComment(state.selectedQuoteForComment);
+      });
+
+      // Local image file input -> auto hash hosting
+      $("hidden-image-input").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const res = await bridge.saveAsset(file.name, reader.result, file.size);
+          insertAtCursor(`\n![${file.name}](../${res.relativePath})\n`);
+          renderRightPanel();
+          showToast(`图片已自动托管至 ${res.relativePath}`);
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      // Status bar controls
+      document.querySelectorAll("[data-sb-mode]").forEach(b => {
+        b.addEventListener("click", () => {
+          state.viewMode = b.dataset.sbMode;
+          renderRibbon();
+          renderEditor();
+        });
+      });
+      $("sb-zoom-slider").addEventListener("input", (e) => {
+        state.zoom = parseInt(e.target.value, 10);
+        renderEditor();
+        updateStatusBar();
+      });
+      $("sb-zoom-out").addEventListener("click", () => {
+        state.zoom = Math.max(75, state.zoom - 10);
+        renderEditor();
+        updateStatusBar();
+      });
+      $("sb-zoom-in").addEventListener("click", () => {
+        state.zoom = Math.min(150, state.zoom + 10);
+        renderEditor();
+        updateStatusBar();
+      });
+      $("sb-zoom-reset").addEventListener("click", () => runCommand("zoom-100"));
+      $("sb-width-cycle").addEventListener("click", () => {
+        const order = ["narrow", "standard", "full"];
+        state.layoutWidth = order[(order.indexOf(state.layoutWidth) + 1) % order.length];
+        renderRibbon();
+        renderEditor();
+        updateStatusBar();
+      });
+      $("sb-watcher-btn").addEventListener("click", () => runCommand("simulate-conflict"));
+
+      // Focus exit
+      $("focus-exit-pill").addEventListener("click", () => document.body.classList.remove("focus-mode"));
+
+      // Find & Replace Bar
+      const updateFindCount = () => {
+        const q = $("find-input").value;
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        const txt = node ? (bridge.pages[node.path] || "") : "";
+        const cnt = q ? txt.split(q).length - 1 : 0;
+        $("find-count").textContent = `${cnt} 处匹配`;
+      };
+      $("find-input").addEventListener("input", updateFindCount);
+      $("btn-replace-one").addEventListener("click", () => {
+        const f = $("find-input").value, r = $("replace-input").value;
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        if (!f || !node || !bridge.pages[node.path]) return;
+        updateCurrentPageContent(bridge.pages[node.path].replace(f, r));
+        updateFindCount();
+      });
+      $("btn-replace-all").addEventListener("click", () => {
+        const f = $("find-input").value, r = $("replace-input").value;
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        if (!f || !node || !bridge.pages[node.path]) return;
+        updateCurrentPageContent(bridge.pages[node.path].split(f).join(r));
+        updateFindCount();
+        showToast("已完成本页全部替换");
+      });
+      $("btn-find-close").addEventListener("click", () => $("find-bar").classList.remove("open"));
+
+      // Banners (Read-Only & Conflict)
+      $("btn-restore-from-preview").addEventListener("click", () => {
+        state.isReadOnlyPreview = false;
+        renderEditor();
+        showToast("已恢复至本地工作目录 D:/Workspaces/Restored_MDSet/ 并解锁编辑");
+      });
+      $("btn-close-preview").addEventListener("click", () => {
+        state.isReadOnlyPreview = false;
+        renderEditor();
+      });
+      $("btn-conflict-disk").addEventListener("click", () => {
+        if (state.conflictState) {
+          const disk = state.conflictState.diskContent;
+          state.conflictState = null;
+          updateCurrentPageContent(disk, false);
+          state.dirty = false;
+          updateSaveBadge();
+          showToast("已加载磁盘最新版本");
+        }
+      });
+      $("btn-conflict-keep").addEventListener("click", () => {
+        state.conflictState = null;
+        renderEditor();
+        showToast("已保留本地内存修改，按 Ctrl+S 可覆盖磁盘");
+      });
+      $("btn-conflict-diff").addEventListener("click", () => {
+        const node = findPageNode(bridge.manifest.pages, state.activePageId);
+        $("diff-local").textContent = node ? (bridge.pages[node.path] || "") : "";
+        $("diff-disk").textContent = state.conflictState ? state.conflictState.diskContent : "";
+        $("diff-modal").classList.add("open");
+      });
+      $("diff-keep-btn").addEventListener("click", () => {
+        $("diff-modal").classList.remove("open");
+        state.conflictState = null;
+        renderEditor();
+      });
+      $("diff-load-btn").addEventListener("click", () => {
+        $("diff-modal").classList.remove("open");
+        $("btn-conflict-disk").click();
+      });
+
+      // Backstage navigation
+      $("bs-close-btn").addEventListener("click", () => $("backstage-overlay").classList.remove("open"));
+      document.querySelectorAll(".bs-nav-item").forEach(b => {
+        b.addEventListener("click", () => {
+          state.backstageView = b.dataset.bsView;
+          renderBackstage();
+        });
+      });
+
+      // Export Modal
+      $("exp-encrypt-toggle").addEventListener("change", (e) => {
+        $("exp-password-wrap").style.display = e.target.checked ? "flex" : "none";
+      });
+      $("btn-confirm-export").addEventListener("click", async () => {
+        const filename = $("exp-filename").value.trim() || "archive.mdset.zip";
+        const excludeOrphans = $("exp-exclude-orphans").checked;
+        const pwd = $("exp-encrypt-toggle").checked ? $("exp-password").value : undefined;
+        const res = await bridge.exportArchive({ targetZipPath: filename, excludeOrphanAssets: excludeOrphans, password: pwd });
+        const blob = new Blob([res.payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        $("export-modal").classList.remove("open");
+        showToast(`已导出 ${filename}（${(res.totalBytes / 1024).toFixed(1)} KB${pwd ? " · 已加密" : ""}）`);
+      });
+
+      // Restore Modal (with inline red-text shake on wrong password)
+      $("btn-open-readonly").addEventListener("click", () => {
+        $("restore-modal").classList.remove("open");
+        state.isReadOnlyPreview = true;
+        renderEditor();
+        showToast("已临时解压并进入只读预览模式");
+      });
+      $("btn-confirm-restore").addEventListener("click", () => {
+        const pwd = $("restore-pwd").value;
+        const box = $("restore-modal-box");
+        if (pwd !== "mdset2026") {
+          $("restore-pwd-error").classList.add("show");
+          box.classList.remove("shake");
+          void box.offsetWidth;
+          box.classList.add("shake");
+          return;
+        }
+        $("restore-modal").classList.remove("open");
+        state.isReadOnlyPreview = false;
+        renderEditor();
+        showToast(`解密成功！已恢复至 ${$("restore-dir").value}`);
+      });
+
+      // Modal close buttons
+      document.addEventListener("click", (e) => {
+        const closeBtn = e.target.closest("[data-close-modal]");
+        if (closeBtn) $(closeBtn.dataset.closeModal).classList.remove("open");
+      });
+
+      // Keyboard Shortcuts (Ctrl+S, Alt+Q, Esc)
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          state.dirty = false;
+          updateSaveBadge();
+          showToast("Ctrl+S 已保存至本地工作区");
+        } else if (e.altKey && e.key.toLowerCase() === "q") {
+          e.preventDefault();
+          $("global-search-input").focus();
+        } else if (e.key === "Escape") {
+          document.body.classList.remove("focus-mode");
+          $("backstage-overlay").classList.remove("open");
+          document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+        }
+      });
+    }
+
+    function renderAll() {
+      applyAppearanceTokens();
+      renderRibbon();
+      renderLeftSidebar();
+      renderEditor();
+      renderRightPanel();
+      updateStatusBar();
+      updateSaveBadge();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      bindGlobalEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>

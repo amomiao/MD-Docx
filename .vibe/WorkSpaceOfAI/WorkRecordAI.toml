@@ -1,0 +1,77 @@
+[BulletinBoard]
+Hash = "7ac67a8ccfd5e952"
+UpdatedAt = "2026-11-14 19:15:13"
+[[Decision]]
+Id = "Q1"
+UpdatedAt = "2026-12-21 10:33:48"
+Topic = "MDSetStudioArchitectureAndPhase1To4Delivery"
+Status = "fixed"
+Meaningful = true
+DecisionText = "锁定 net8.0 WPF+WebView2+React+TipTap+CM6 栈与零依赖 PBKDF2-SHA256+AES-256-GCM 认证归档；蒸馏 Markdown 双向往返与旁路批注 Skill；全量完成 Phase 1-4，xUnit 12/12 与 Vitest 4/4 全绿，Release 产物落盘 dist/MDSetStudio/MDSetStudio.exe"
+Affects = ["MDSet.Core", "MDSet.Desktop", "mdset-web", "AI_Skill"]
+[[Decision]]
+Id = "Q2"
+UpdatedAt = "2026-12-21 11:10:24"
+Topic = "Office365UnifiedShellAndCustomLogoUpgrade"
+Status = "fixed"
+Meaningful = true
+DecisionText = "完成 WPF WindowChrome 单行36px无边框融合顶栏(1A)、Alt轻按切换2~3字微标签(2A)、VS Code强化效用底栏、IDE面包屑条(打开所在目录/外部编辑/复制路径/格式化)、护眼淡绿外观、1.2s自动保存、表格网格插表与行列微操、可视化资产图库与反向链接，并原创设计多分辨率app.ico与BrandLogo"
+Affects = ["MDSet.Core", "MDSet.Desktop", "mdset-web"]
+[[Decision]]
+Id = "Q3"
+UpdatedAt = "2026-12-21 11:32:12"
+Topic = "NativeTitlebarRibbonRedesignAndMultiDomainDpiScale"
+Status = "fixed"
+Meaningful = true
+DecisionText = "恢复MainWindow原生标题栏(动态标题+app.ico)，Ribbon收敛为经典(84px留白充足)/单行精简(46px单行零挤压)双态并去除隐藏态，修复Alt微标签overflow/z-index及精简2字防重叠，默认小图标放大至16px并新增5域独立DPI缩放配置页，实机截图全部验证通过"
+Affects = ["MDSet.Desktop", "mdset-web"]
+[[Decision]]
+Id = "Q4"
+UpdatedAt = "2026-12-21 11:35:30"
+Topic = "SeparateIncrementalDataRootFromAppBinary"
+Status = "fixed"
+Meaningful = true
+DecisionText = "通过%LocalAppData%\\MDSetStudio\\bootstrap.json引导指针将config(settings.json+ui-preferences.json)、cache(WebView2Data+preview)与workspaces(QuickVault)集中收敛至可配置DataRootDir，APP本体目录保持100%只读纯净；设置页提供目录更改、自动迁移、打开目录、恢复默认与一键重启生效，全量测试与Release发布全绿"
+Affects = ["MDSet.Core", "MDSet.Desktop", "mdset-web"]
+[[Decision]]
+Id = "Q5"
+UpdatedAt = "2026-12-21 16:30:20"
+Topic = "MarkdownEscapeFixAffineSlashMenuAndUnityInspectorTree"
+Status = "fixed"
+Meaningful = true
+DecisionText = "markdownCodec关闭激进转义杜绝\\[\\]/\\_污点，WysiwygEditor增加lastEditOrigin与微任务防抖守卫防止源码被覆写；新建页按标题生成真实可读.md文件名；实现不抢焦点的/快捷插入菜单(含跨页链接实时过滤与零匹配/空格自动消失)；左侧页面树升级为Unity Inspector折叠头栏+32px呼吸感行高+层级引导线+真实文件名展示，实机键盘模拟截图验证全绿"
+Affects = ["mdset-web"]
+[[Decision]]
+Id = "Q6"
+UpdatedAt = "2026-12-22 08:51:16"
+Topic = "CursorJumpFixCommentsRestoreQuickStartAndQuickNoteCube"
+Status = "fixed"
+Meaningful = true
+DecisionText = "根治reloadToken导致每次输入触发setContent重置光标Bug；通过clipboardTextSerializer实现WYSIWYG复制携带纯净Markdown；用右侧原生内联输入卡片恢复旁路批注；新增Chrome悬浮Ctrl+F/H、Tab快捷常用参数面板、文件|开始分隔符、右下角专注双向切换、QuickStart默认指南项目、Unity Hub风格最近工作区(过滤/收藏/排序/浅移除)、文件页点击/Esc返回画布、/菜单scrollIntoView自动跟随，以及速记小窗Win32无感拖拉+双击缩为58x58迷你方形便签块+持久化临时便签库"
+Affects = ["MDSet.Core", "MDSet.Desktop", "mdset-web"]
+[[Decision]]
+Id = "Q7"
+UpdatedAt = "2026-12-22 09:09:21"
+Topic = "MDSet Agent Bridge CLI"
+Status = "fixed"
+Meaningful = true
+DecisionText = "注册员工2(墨桥/MoQiao)；在MDSet.Core下沉PageTreeHelper/TocSyncHelper/WorkspaceDiscoveryHelper；实现零依赖net8.0 CLI项目src/MDSet.Cli(mdset.exe)覆盖ws/page/toc/asset/comment/archive/help七大命令域，支持UTF-8 JSON与--path-only及第一页<!-- mdset:toc:start/end -->受控目录锚块自动同步；补齐桌面端useStudioStore对*.mdset与meta/comments.json热同步；发布dist/MDSetCli/mdset.exe与VIBE_BIN全局mdset.cmd并沉淀mdset-agent-cli-bridge Skill；18/18后端与CLI E2E测试及6/6前端Vitest全绿"
+Affects = ["src/MDSet.Core", "src/MDSet.Cli", "src/mdset-web", "tests/MDSet.Core.Tests", "tests/MDSet.Cli.Tests", ".vibe/AI_Skill"]
+
+
+[[Decision]]
+Id = "Q8"
+UpdatedAt = "2026-12-22 09:13:00"
+Topic = "QuickStart Official Sample & Changelog"
+Status = "fixed"
+Meaningful = true
+DecisionText = "通过 mdset CLI 将 QuickStart 官方样板拉至仓库根目录 F:\\2_ProjectLiteApp\\MD-Docx\\QuickStart，建立更新日志大章节及 v1.0/v1.1 子页，原生直写全部纯净 .md 并完成首页 TOC 锚块同步、示例旁路批注写入与严格健康检查全绿"
+Affects = ["QuickStart"]
+[[Decision]]
+Id = "Q9"
+UpdatedAt = "2026-12-22 09:36:10"
+Topic = "Annotation UX, Link Jump, Extensible Export & Global Skill"
+Status = "fixed"
+Meaningful = true
+DecisionText = "将批注浮钮改为批注并改为鼠标抬起180ms/键盘380ms防抖+严格非空选区守卫；实现WYSIWYG与CodeMirror6双视图Ctrl+点击跳转，并在markdownCodec读写双向解码中文相对路径消灭%E6%9B%B4；新增IWorkspaceExporter可扩展导出注册表(内置*.mdset.zip/合并单.md/2x高清PNG长图)及Core共享WorkspaceExportHelper；拓展mdset CLI支持ws create --quickstart/register/config/export-md/open；在QuickStart新增二次开发与Skill与命令行桥章节并同步首页TOC全绿；将mdset-agent-cli-bridge入库全局VIBE_SKILL_LIBRARY/Laster/MDSetStudio并在Laster/index.md单开章节登记；Vitest 7/7、dotnet test 19/19与双端Release发布全绿"
+Affects = ["src/mdset-web", "src/MDSet.Core", "src/MDSet.Desktop", "src/MDSet.Cli", "QuickStart", "VIBE_SKILL_LIBRARY"]
