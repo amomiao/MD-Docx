@@ -32,6 +32,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MockWorkspaceBridge, getWorkspaceBridge } from '../bridge/webViewBridge';
 import { BackstageAndModals } from '../components/BackstageAndModals';
 import { BrandLogo } from '../components/BrandLogo';
+import { DrawingBoardModal } from '../components/DrawingBoardModal';
 import { LeftSidebar } from '../components/LeftSidebar';
 import { RibbonBar } from '../components/RibbonBar';
 import { RightSidecarPanel } from '../components/RightSidecarPanel';
@@ -150,6 +151,7 @@ export function MainStudioApp() {
   const [replaceText, setReplaceText] = useState('');
   const [replaceExpanded, setReplaceExpanded] = useState(false);
   const [quickParamsOpen, setQuickParamsOpen] = useState(false);
+  const [drawingBoardOpen, setDrawingBoardOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement | null>(null);
 
   // Bootstrap workspace & subscribe to host push events
@@ -692,6 +694,7 @@ export function MainStudioApp() {
       <RibbonBar
         editorRef={editorRef}
         onTriggerImageUpload={() => hiddenImageInputRef.current?.click()}
+        onOpenDrawingBoard={() => setDrawingBoardOpen(true)}
         onPromptAddComment={() => handlePromptComment()}
         onStepComment={handleStepComment}
       />
@@ -1231,6 +1234,17 @@ export function MainStudioApp() {
           const uploaded = await handleUploadImageFile(file);
           if (uploaded) {
             editorRef.current?.insertImage(uploaded.mdSrc, uploaded.previewUrl, file.name);
+          }
+        }}
+      />
+
+      <DrawingBoardModal
+        open={drawingBoardOpen}
+        onClose={() => setDrawingBoardOpen(false)}
+        onInsertPng={async (file, alt) => {
+          const uploaded = await handleUploadImageFile(file);
+          if (uploaded) {
+            editorRef.current?.insertImage(uploaded.mdSrc, uploaded.previewUrl, alt);
           }
         }}
       />

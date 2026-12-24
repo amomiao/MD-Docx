@@ -209,7 +209,8 @@ registerExporter({
   supportedScopes: ['current-page'],
   async export(ctx) {
     const scale = Number(ctx.options.scale) === 1 ? 1 : 2;
-    const liveArticle = document.getElementById('wysiwyg-article');
+    const useLiveDom = ctx.options.useLiveDom !== false;
+    const liveArticle = useLiveDom ? document.getElementById('wysiwyg-article') : null;
     const htmlMarkup =
       liveArticle && liveArticle.innerHTML.trim().length > 0
         ? liveArticle.innerHTML

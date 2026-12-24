@@ -92,8 +92,11 @@ public static class WebViewEnvironmentHelper {
         return $"https://{VirtualHostName}/index.html{suffix}";
     }
 
-    /// <summary> 为 WebView2 绑定免端口静态资源映射与 mdset:// 本地图片资产拦截 </summary>
-    public static void ConfigureWebViewHost(CoreWebView2 coreWebView, Func<string?> currentWorkspaceRootProvider) {
+    /// <summary> 为 WebView2 绑定免端口静态资源映射与 mdset:// 本地图片资产拦截（支持备选根目录兜底，如速记小窗 QuickVault） </summary>
+    public static void ConfigureWebViewHost(
+        CoreWebView2 coreWebView,
+        Func<string?> currentWorkspaceRootProvider,
+        Func<string?>? fallbackWorkspaceRootProvider = null) {
         coreWebView.Settings.AreDefaultContextMenusEnabled = false;
         coreWebView.Settings.IsStatusBarEnabled = false;
         coreWebView.Settings.AreBrowserAcceleratorKeysEnabled = true;
@@ -112,18 +115,26 @@ public static class WebViewEnvironmentHelper {
 
         coreWebView.AddWebResourceRequestedFilter("mdset://*", CoreWebView2WebResourceContext.All);
         coreWebView.WebResourceRequested += (_, args) => {
-            HandleMdsetSchemeRequest(coreWebView, args, currentWorkspaceRootProvider());
+            HandleMdsetSchemeRequest(
+                coreWebView,
+                args,
+                currentWorkspaceRootProvider(),
+                fallbackWorkspaceRootProvider?.Invoke());
         };
     }
 
-    private static void HandleMdsetSchemeRequest(CoreWebView2 coreWebView, CoreWebView2WebResourceRequestedEventArgs args, string? rootDir) {
+    private static void HandleMdsetSchemeRequest(
+        CoreWebView2 coreWebView,
+        CoreWebView2WebResourceRequestedEventArgs args,
+        string? primaryRootDir,
+        string? fallbackRootDir) {
         string uriStr = args.Request.Uri;
         if (!uriStr.StartsWith("mdset://", StringComparison.OrdinalIgnoreCase)) {
             return;
         }
 
         string trustedOrigin = ResolveTrustedCorsOrigin();
-        if (string.IsNullOrWhiteSpace(rootDir)) {
+        if (string.IsNullOrWhiteSpace(primaryRootDir) && string.IsNullOrWhiteSpace(fallbackRootDir)) {
             args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 404, "Not Found", $"Access-Control-Allow-Origin: {trustedOrigin}");
             return;
         }
@@ -136,8 +147,10 @@ public static class WebViewEnvironmentHelper {
             }
 
             string decodedRel = Uri.UnescapeDataString(stripped).TrimStart('/');
-            string fullPath = PathGuardHelper.ResolveSafePath(rootDir, decodedRel);
-            if (!File.Exists(fullPath)) {
+            string? fullPath = TryResolveExistingAsset(primaryRootDir, decodedRel)
+                ?? TryResolveExistingAsset(fallbackRootDir, decodedRel);
+
+            if (string.IsNullOrEmpty(fullPath)) {
                 args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 404, "Not Found", $"Access-Control-Allow-Origin: {trustedOrigin}");
                 return;
             }
@@ -150,6 +163,20 @@ public static class WebViewEnvironmentHelper {
         }
         catch {
             args.Response = coreWebView.Environment.CreateWebResourceResponse(null, 403, "Forbidden", $"Access-Control-Allow-Origin: {trustedOrigin}");
+        }
+    }
+
+    private static string? TryResolveExistingAsset(string? rootDir, string decodedRel) {
+        if (string.IsNullOrWhiteSpace(rootDir)) {
+            return null;
+        }
+
+        try {
+            string candidate = PathGuardHelper.ResolveSafePath(rootDir, decodedRel);
+            return File.Exists(candidate) ? candidate : null;
+        }
+        catch {
+            return null;
         }
     }
 

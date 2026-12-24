@@ -1,5 +1,17 @@
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { MessageSquarePlus } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowLeftToLine,
+  ArrowRightToLine,
+  ArrowUpToLine,
+  Heading,
+  MessageSquarePlus,
+  Minus,
+  Plus,
+  Table2,
+  Trash2,
+} from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { getWorkspaceBridge } from '../bridge/webViewBridge';
 import {
@@ -77,92 +89,6 @@ interface WysiwygEditorProps {
   onNavigateLink?: (href: string) => void;
 }
 
-interface DiagramBlock {
-  kind: 'mermaid' | 'math';
-  code: string;
-  key: string;
-}
-
-function extractDiagramBlocks(md: string): DiagramBlock[] {
-  const blocks: DiagramBlock[] = [];
-  const regex = /```(mermaid|math|latex)\s*\n([\s\S]*?)```/gi;
-  let match: RegExpExecArray | null = null;
-  let idx = 0;
-  while ((match = regex.exec(md)) !== null) {
-    const lang = match[1].toLowerCase();
-    blocks.push({
-      kind: lang === 'mermaid' ? 'mermaid' : 'math',
-      code: match[2].trim(),
-      key: `${lang}-${idx++}`,
-    });
-  }
-  return blocks;
-}
-
-function LazyDiagramPreview({ blocks }: { blocks: DiagramBlock[] }) {
-  const [renderedMap, setRenderedMap] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (blocks.length === 0) return;
-    let cancelled = false;
-
-    const renderAll = async () => {
-      const next: Record<string, string> = {};
-      const hasMermaid = blocks.some((b) => b.kind === 'mermaid');
-      const hasMath = blocks.some((b) => b.kind === 'math');
-
-      let mermaidMod: any = null;
-      let katexMod: any = null;
-      if (hasMermaid) {
-        mermaidMod = (await import('mermaid')).default;
-        mermaidMod.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict' });
-      }
-      if (hasMath) {
-        await import('katex/dist/katex.min.css');
-        katexMod = (await import('katex')).default;
-      }
-
-      for (const blk of blocks) {
-        try {
-          if (blk.kind === 'mermaid' && mermaidMod) {
-            const { svg } = await mermaidMod.render(`mdset-mmd-${blk.key}-${Date.now()}`, blk.code);
-            next[blk.key] = svg;
-          } else if (blk.kind === 'math' && katexMod) {
-            next[blk.key] = katexMod.renderToString(blk.code, {
-              displayMode: true,
-              throwOnError: false,
-            });
-          }
-        } catch (err: any) {
-          next[blk.key] = `<pre style="color:var(--danger);font-size:12px;">渲染失败: ${String(err?.message ?? err)}</pre>`;
-        }
-      }
-
-      if (!cancelled) setRenderedMap(next);
-    };
-
-    void renderAll();
-    return () => {
-      cancelled = true;
-    };
-  }, [blocks]);
-
-  if (blocks.length === 0) return null;
-
-  return (
-    <div className="mdset-diagram-strip">
-      {blocks.map((blk) => (
-        <div key={blk.key} className="mdset-diagram-card">
-          <div className="mdset-diagram-label">
-            {blk.kind === 'mermaid' ? 'Mermaid 图表实时渲染（离线引擎）' : 'LaTeX 公式实时渲染（KaTeX）'}
-          </div>
-          <div dangerouslySetInnerHTML={{ __html: renderedMap[blk.key] || '<span>渲染中...</span>' }} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>(function WysiwygEditor(
   {
     markdown,
@@ -199,6 +125,15 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
   onSelectCommentAnchorRef.current = onSelectCommentAnchor;
   const [slashTrigger, setSlashTrigger] = useState<SlashTriggerState | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
+  const [tableMenu, setTableMenu] = useState<{
+    x: number;
+    y: number;
+    rows: number;
+    cols: number;
+    rowIndex: number;
+    colIndex: number;
+  } | null>(null);
+  const tableMenuRef = useRef<HTMLDivElement | null>(null);
   const dismissedSlashPosRef = useRef<number | null>(null);
   const slashStateRef = useRef<{ trigger: SlashTriggerState | null; items: SlashMenuItem[]; index: number }>({
     trigger: null,
@@ -293,6 +228,57 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
       clipboardTextSerializer: (slice, view): string => {
         return serializeSliceToMarkdown(view.state.schema, slice);
       },
+      // 粘贴紧密排版的纯文本时：仅以空行(\n\n)分段，段内单换行(\n)保留为硬换行(<br>)，避免每行变成独立 <p> 出现大空行
+      clipboardTextParser: (text, $context, _plain, view) => {
+        const normalized = text.replace(/\r\n?/g, '\n');
+        const schema = view.state.schema;
+        const marks = $context.marks();
+        const blocks = normalized.split(/\n[ \t]*\n+/);
+        const nodes: any[] = [];
+
+        for (const block of blocks) {
+          const lines = block.split('\n');
+          const hasBlockSyntax = lines.some((l) => /^\s*(?:#{1,6}\s|[-*+]\s|\d+\.\s|>\s|\||```)/.test(l));
+          if (hasBlockSyntax) {
+            for (const line of lines) {
+              nodes.push(schema.nodes.paragraph.create(null, line ? schema.text(line, marks) : null));
+            }
+          } else {
+            const inlineNodes: any[] = [];
+            lines.forEach((line, idx) => {
+              if (idx > 0 && schema.nodes.hardBreak) {
+                inlineNodes.push(schema.nodes.hardBreak.create());
+              }
+              if (line.length > 0) {
+                inlineNodes.push(schema.text(line, marks));
+              }
+            });
+            nodes.push(schema.nodes.paragraph.create(null, inlineNodes.length > 0 ? inlineNodes : null));
+          }
+        }
+
+        const isSingleInlineLine = blocks.length === 1 && !normalized.includes('\n');
+        return isSingleInlineLine
+          ? new Slice(Fragment.from(nodes), 1, 1)
+          : new Slice(Fragment.from(nodes), 0, 0);
+      },
+      // 粘贴外部 HTML（非 TipTap 内部 data-pm-slice）时，清理行间冗余的空占位 <p><br></p> / <div><br></div>
+      transformPastedHTML: (html) => {
+        if (!html || html.includes('data-pm-slice')) return html;
+        try {
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          doc.body.querySelectorAll('p, div').forEach((el) => {
+            if (el.querySelector('img, table, pre, ul, ol, hr, blockquote')) return;
+            const text = (el.textContent ?? '').replace(/\u00A0/g, '').trim();
+            if (text.length === 0) {
+              el.remove();
+            }
+          });
+          return doc.body.innerHTML;
+        } catch {
+          return html;
+        }
+      },
       handleDOMEvents: {
         mousedown: (_view, event) => {
           const target = event.target as HTMLElement | null;
@@ -304,6 +290,64 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
           }
           setSelectionPill(null);
           return false;
+        },
+        contextmenu: (view, event) => {
+          if (readOnly) return false;
+          const target = event.target as HTMLElement | null;
+          const cellEl = target?.closest('td, th') as HTMLTableCellElement | null;
+          if (!cellEl || !view.dom.contains(cellEl)) {
+            setTableMenu(null);
+            return false;
+          }
+          const tableEl = cellEl.closest('table');
+          const rowEl = cellEl.closest('tr') as HTMLTableRowElement | null;
+          if (!tableEl || !rowEl) return false;
+
+          event.preventDefault();
+          event.stopPropagation();
+
+          // 将光标定位到右键点击的单元格内，确保后续行/列操作作用于用户指向的位置
+          const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (hit) {
+            const tr = view.state.tr;
+            const $pos = view.state.doc.resolve(hit.pos);
+            let insideSameCell = false;
+            for (let d = $pos.depth; d > 0; d--) {
+              const name = $pos.node(d).type.name;
+              if (name === 'tableCell' || name === 'tableHeader') {
+                const { $from } = view.state.selection;
+                if ($from.depth >= d && $from.node(d) === $pos.node(d)) {
+                  insideSameCell = true;
+                }
+                break;
+              }
+            }
+            if (!insideSameCell) {
+              const sel = view.state.selection.constructor as unknown as {
+                near: (pos: typeof $pos, bias?: number) => typeof view.state.selection;
+              };
+              view.dispatch(tr.setSelection(sel.near($pos, 1)));
+            }
+          }
+
+          const allRows = Array.from(tableEl.querySelectorAll('tr'));
+          const rows = allRows.length;
+          const cols = Math.max(
+            1,
+            ...allRows.map((r) => Array.from(r.children).filter((c) => c.tagName === 'TD' || c.tagName === 'TH').length)
+          );
+          const rowIndex = Math.max(0, allRows.indexOf(rowEl)) + 1;
+          const colIndex = Math.max(0, Array.from(rowEl.children).indexOf(cellEl)) + 1;
+
+          const menuW = 214;
+          const menuH = 332;
+          const x = Math.min(Math.max(8, event.clientX), Math.max(8, window.innerWidth - menuW - 8));
+          const y = Math.min(Math.max(8, event.clientY), Math.max(8, window.innerHeight - menuH - 8));
+
+          setSelectionPill(null);
+          setSlashTrigger(null);
+          setTableMenu({ x, y, rows, cols, rowIndex, colIndex });
+          return true;
         },
         click: (_view, event) => {
           if (!(event.ctrlKey || event.metaKey)) return false;
@@ -347,8 +391,15 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
       },
       handlePaste: (_view, event) => {
         const files = event.clipboardData?.files;
-        if (!files || files.length === 0) return false;
-        const imgFile = Array.from(files).find((f) => f.type.startsWith('image/'));
+        let imgFile: File | null = files && files.length > 0 ? Array.from(files).find((f) => f.type.startsWith('image/')) ?? null : null;
+        if (!imgFile && event.clipboardData?.items) {
+          for (const item of Array.from(event.clipboardData.items)) {
+            if (item.kind === 'file' && item.type.startsWith('image/')) {
+              imgFile = item.getAsFile();
+              if (imgFile) break;
+            }
+          }
+        }
         if (!imgFile) return false;
         event.preventDefault();
         if (editor) void handleImagePasteOrDrop(imgFile, editor);
@@ -687,14 +738,212 @@ export const WysiwygEditor = forwardRef<WysiwygEditorHandle, WysiwygEditorProps>
     [editor, comments, markdown, resolveAssetUrl]
   );
 
-  const diagramBlocks = useMemo(() => extractDiagramBlocks(markdown), [markdown]);
+  // 点击空白处、滚动或按 Esc 自动关闭表格右键菜单
+  useEffect(() => {
+    if (!tableMenu) return;
+    const close = () => setTableMenu(null);
+    const onPointerDown = (e: MouseEvent) => {
+      if (tableMenuRef.current?.contains(e.target as Node)) return;
+      close();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [tableMenu]);
+
+  const refreshTableMenuStats = useCallback(() => {
+    if (!editor || editor.isDestroyed) {
+      setTableMenu(null);
+      return;
+    }
+    const { from } = editor.state.selection;
+    const $from = editor.state.doc.resolve(from);
+    let tableNode: any = null;
+    let rowIndex = 1;
+    let colIndex = 1;
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d);
+      if (node.type.name === 'tableRow' && d < $from.depth) {
+        colIndex = $from.index(d) + 1;
+      } else if (node.type.name === 'table') {
+        tableNode = node;
+        rowIndex = $from.index(d) + 1;
+        break;
+      }
+    }
+    if (!tableNode) {
+      setTableMenu(null);
+      return;
+    }
+    const rows = tableNode.childCount;
+    let cols = 1;
+    for (let i = 0; i < tableNode.childCount; i++) {
+      cols = Math.max(cols, tableNode.child(i).childCount);
+    }
+    setTableMenu((prev) => (prev ? { ...prev, rows, cols, rowIndex, colIndex } : null));
+  }, [editor]);
+
+  const runTableAction = useCallback(
+    (action: () => boolean, keepOpen = false) => {
+      if (!editor) return;
+      action();
+      if (keepOpen) {
+        requestAnimationFrame(refreshTableMenuStats);
+      } else {
+        setTableMenu(null);
+      }
+    },
+    [editor, refreshTableMenuStats]
+  );
 
   return (
     <>
       <article id="wysiwyg-article" className="md-prose">
         <EditorContent editor={editor} />
-        <LazyDiagramPreview blocks={diagramBlocks} />
       </article>
+
+      {tableMenu && editor && (
+        <div
+          ref={tableMenuRef}
+          className="tree-context-menu table-context-menu"
+          style={{ top: `${tableMenu.y}px`, left: `${tableMenu.x}px` }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <div className="table-ctx-hdr">
+            <span className="table-ctx-title">
+              <Table2 size={13} /> 表格 {tableMenu.rows} × {tableMenu.cols}
+            </span>
+            <span className="table-ctx-pos">
+              {tableMenu.rowIndex} 行 · {tableMenu.colIndex} 列
+            </span>
+          </div>
+
+          <div className="table-ctx-steppers">
+            <div className="table-ctx-stepper">
+              <span>行数</span>
+              <div className="table-ctx-step-btns">
+                <button
+                  type="button"
+                  title="减少一行（删除当前行）"
+                  disabled={tableMenu.rows <= 1}
+                  onClick={() => runTableAction(() => editor.chain().focus().deleteRow().run(), true)}
+                >
+                  <Minus size={12} />
+                </button>
+                <b>{tableMenu.rows}</b>
+                <button
+                  type="button"
+                  title="增加一行（在下方插入行）"
+                  onClick={() => runTableAction(() => editor.chain().focus().addRowAfter().run(), true)}
+                >
+                  <Plus size={12} />
+                </button>
+              </div>
+            </div>
+            <div className="table-ctx-stepper">
+              <span>列数</span>
+              <div className="table-ctx-step-btns">
+                <button
+                  type="button"
+                  title="减少一列（删除当前列）"
+                  disabled={tableMenu.cols <= 1}
+                  onClick={() => runTableAction(() => editor.chain().focus().deleteColumn().run(), true)}
+                >
+                  <Minus size={12} />
+                </button>
+                <b>{tableMenu.cols}</b>
+                <button
+                  type="button"
+                  title="增加一列（在右侧插入列）"
+                  onClick={() => runTableAction(() => editor.chain().focus().addColumnAfter().run(), true)}
+                >
+                  <Plus size={12} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="tree-ctx-sep" />
+
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => runTableAction(() => editor.chain().focus().addRowBefore().run())}
+          >
+            <ArrowUpToLine size={13} /> 在上方插入行
+          </button>
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => runTableAction(() => editor.chain().focus().addRowAfter().run())}
+          >
+            <ArrowDownToLine size={13} /> 在下方插入行
+          </button>
+          <button
+            type="button"
+            className="tree-ctx-item"
+            disabled={tableMenu.rows <= 1}
+            onClick={() => runTableAction(() => editor.chain().focus().deleteRow().run())}
+          >
+            <Trash2 size={13} /> 删除当前行
+          </button>
+
+          <div className="tree-ctx-sep" />
+
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => runTableAction(() => editor.chain().focus().addColumnBefore().run())}
+          >
+            <ArrowLeftToLine size={13} /> 在左侧插入列
+          </button>
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => runTableAction(() => editor.chain().focus().addColumnAfter().run())}
+          >
+            <ArrowRightToLine size={13} /> 在右侧插入列
+          </button>
+          <button
+            type="button"
+            className="tree-ctx-item"
+            disabled={tableMenu.cols <= 1}
+            onClick={() => runTableAction(() => editor.chain().focus().deleteColumn().run())}
+          >
+            <Trash2 size={13} /> 删除当前列
+          </button>
+
+          <div className="tree-ctx-sep" />
+
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => runTableAction(() => editor.chain().focus().toggleHeaderRow().run())}
+          >
+            <Heading size={13} /> 切换表头行
+          </button>
+          <button
+            type="button"
+            className="tree-ctx-item danger"
+            onClick={() => runTableAction(() => editor.chain().focus().deleteTable().run())}
+          >
+            <Trash2 size={13} /> 删除整个表格
+          </button>
+        </div>
+      )}
 
       {slashTrigger && filteredSlashItems.length > 0 && (
         <SlashCommandMenu

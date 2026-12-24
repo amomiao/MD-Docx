@@ -64,7 +64,10 @@ public partial class QuickNoteWindow : Window {
         try {
             CoreWebView2Environment env = await WebViewEnvironmentHelper.GetOrCreateSharedEnvironmentAsync(_context.SettingsAgent.WebView2CacheDir);
             await QuickNoteWebView.EnsureCoreWebView2Async(env);
-            WebViewEnvironmentHelper.ConfigureWebViewHost(QuickNoteWebView.CoreWebView2, () => _context.BridgeController.ActiveWorkspaceRoot);
+            WebViewEnvironmentHelper.ConfigureWebViewHost(
+                QuickNoteWebView.CoreWebView2,
+                () => _context.BridgeController.ActiveWorkspaceRoot,
+                () => _context.SettingsAgent.DefaultQuickVaultDir);
             _context.BridgeController.AttachWebView(QuickNoteWebView.CoreWebView2);
 
             TaskCompletionSource<bool> navDone = new();

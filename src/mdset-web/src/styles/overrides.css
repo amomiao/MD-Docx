@@ -795,6 +795,103 @@ body {
   display: block;
 }
 
+/* Resizable Image NodeView */
+.mdset-resizable-image-wrap {
+  display: block;
+  margin: 4px 0 8px;
+  line-height: 0;
+}
+.mdset-resizable-image-box {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 6px;
+}
+.mdset-resizable-image-box img {
+  margin: 0 !important;
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.mdset-resizable-image-wrap.selected .mdset-resizable-image-box img,
+.mdset-resizable-image-wrap.resizing .mdset-resizable-image-box img {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 1px;
+}
+.mdset-img-resize-edge {
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  right: -5px;
+  width: 8px;
+  border-radius: 99px;
+  background: var(--brand-primary);
+  opacity: 0;
+  cursor: ew-resize;
+  transition: opacity 0.14s;
+  z-index: 6;
+}
+.mdset-img-resize-corner {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--brand-primary);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  cursor: nwse-resize;
+  transition: opacity 0.14s;
+  z-index: 7;
+}
+.mdset-resizable-image-box:hover .mdset-img-resize-edge,
+.mdset-resizable-image-box:hover .mdset-img-resize-corner,
+.mdset-resizable-image-wrap.selected .mdset-img-resize-edge,
+.mdset-resizable-image-wrap.selected .mdset-img-resize-corner,
+.mdset-resizable-image-wrap.resizing .mdset-img-resize-edge,
+.mdset-resizable-image-wrap.resizing .mdset-img-resize-corner {
+  opacity: 0.92;
+}
+.mdset-img-size-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(17, 24, 39, 0.84);
+  color: #ffffff;
+  font-family: var(--code-font);
+  font-size: 11px;
+  line-height: 1.3;
+  pointer-events: none;
+  z-index: 8;
+}
+.mdset-img-reset-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  background: rgba(17, 24, 39, 0.76);
+  color: #ffffff;
+  font-size: 10.5px;
+  line-height: 1.3;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s;
+  z-index: 8;
+}
+.mdset-resizable-image-box:hover .mdset-img-reset-btn,
+.mdset-resizable-image-wrap.selected .mdset-img-reset-btn {
+  opacity: 1;
+}
+
 .mdset-prosemirror .comment-hl {
   background: var(--comment-hl);
   border-bottom: 2px solid rgba(217, 155, 0, 0.7);
@@ -1236,10 +1333,133 @@ body {
 .tree-ctx-item.danger {
   color: var(--danger);
 }
+.tree-ctx-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.tree-ctx-item:disabled:hover {
+  background: transparent;
+}
 .tree-ctx-sep {
   height: 1px;
   background: var(--border-subtle);
   margin: 3px 4px;
+}
+
+/* WYSIWYG Table Context Menu & Column Resize Handle */
+.table-context-menu {
+  z-index: 360;
+  min-width: 214px;
+}
+.table-ctx-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 4px;
+}
+.table-ctx-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.table-ctx-pos {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.table-ctx-steppers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 2px 4px 4px;
+}
+.table-ctx-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--bg-subtle-fill);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.table-ctx-step-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.table-ctx-step-btns b {
+  min-width: 14px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+.table-ctx-step-btns button {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.table-ctx-step-btns button:hover:not(:disabled) {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+.table-ctx-step-btns button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.md-prose .tableWrapper {
+  overflow-x: auto;
+  margin: 1.1em 0;
+}
+.md-prose table {
+  table-layout: fixed;
+}
+.md-prose .tableWrapper table {
+  margin: 0;
+}
+.md-prose td,
+.md-prose th {
+  position: relative;
+  min-width: 48px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.md-prose .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 108, 189, 0.12);
+  pointer-events: none;
+  z-index: 2;
+}
+.md-prose .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background: var(--brand-primary);
+  pointer-events: none;
+  z-index: 20;
+}
+.mdset-prosemirror.resize-cursor {
+  cursor: col-resize;
 }
 
 .tree-item.drop-into {
@@ -1659,4 +1879,136 @@ body {
   margin: 4px 0;
   pointer-events: none;
   user-select: none;
+}
+
+/* 就地渲染 Mermaid / LaTeX 公式 TipTap NodeView 样式 */
+.mdset-nodeview-card {
+  margin: 14px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-subtle-fill);
+  overflow: hidden;
+}
+
+.mdset-nv-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: rgba(15, 108, 189, 0.05);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.mdset-nv-badge {
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.mdset-nv-source {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  background: var(--bg-surface) !important;
+}
+
+.mdset-nv-preview {
+  padding: 14px 16px;
+  background: var(--bg-surface);
+  overflow-x: auto;
+  text-align: center;
+}
+
+.mdset-nv-preview svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mdset-nv-error {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--danger);
+  background: rgba(196, 43, 28, 0.06);
+  border-radius: 5px;
+  font-size: 12px;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.mdset-nv-error-inline {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.mdset-nv-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mdset-math-block {
+  margin: 14px 0;
+}
+
+.mdset-math-block-view {
+  padding: 12px 16px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  overflow-x: auto;
+}
+
+.mdset-math-block-view:hover {
+  background: var(--bg-subtle-fill);
+  border-color: var(--border-subtle);
+}
+
+.mdset-math-editor {
+  border: 1px solid var(--brand-primary);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.mdset-math-textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: vertical;
+  padding: 10px 12px;
+  font-family: var(--code-font);
+  font-size: 13px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-sizing: border-box;
+}
+
+.mdset-inline-math {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.mdset-inline-math-view {
+  padding: 1px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mdset-inline-math-view:hover {
+  background: rgba(15, 108, 189, 0.08);
+}
+
+.mdset-inline-math-input {
+  font-family: var(--code-font);
+  font-size: 12.5px;
+  padding: 1px 6px;
+  border: 1px solid var(--brand-primary);
+  border-radius: 4px;
+  outline: none;
+  min-width: 90px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
 }

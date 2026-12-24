@@ -36,6 +36,7 @@ import {
   Minus,
   PanelLeft,
   PanelRight,
+  PenTool,
   Pilcrow,
   Quote,
   Redo2,
@@ -59,6 +60,7 @@ import type { WysiwygEditorHandle } from './WysiwygEditor';
 interface RibbonBarProps {
   editorRef: RefObject<WysiwygEditorHandle | null>;
   onTriggerImageUpload: () => void;
+  onOpenDrawingBoard: () => void;
   onPromptAddComment: () => void;
   onStepComment: (delta: 1 | -1) => void;
 }
@@ -94,6 +96,7 @@ const MERMAID_TEMPLATES: Array<{ label: string; snippet: string }> = [
 export function RibbonBar({
   editorRef,
   onTriggerImageUpload,
+  onOpenDrawingBoard,
   onPromptAddComment,
   onStepComment,
 }: RibbonBarProps) {
@@ -343,6 +346,16 @@ export function RibbonBar({
                 <button type="button" className="r-btn r-btn-lg" data-alt-tip="插图" onClick={onTriggerImageUpload}>
                   <ImageIcon size={16} />
                   <span>图片</span>
+                </button>
+                <button
+                  type="button"
+                  className="r-btn r-btn-lg"
+                  data-alt-tip="绘制图"
+                  title="手绘一张 PNG 图片并自动入库插入"
+                  onClick={onOpenDrawingBoard}
+                >
+                  <PenTool size={16} />
+                  <span>绘制图</span>
                 </button>
 
                 {/* 悬浮网格插表选择器 */}

@@ -32,8 +32,6 @@ export function BackstageAndModals() {
     uiScaleConfig,
     backstageOpen,
     backstageView,
-    exportModalOpen,
-    restoreModalOpen,
     diffModalOpen,
     statsModalOpen,
     externalConflict,
@@ -147,7 +145,7 @@ export function BackstageAndModals() {
   };
 
   useEffect(() => {
-    if (exportModalOpen && selectedExporter) {
+    if (backstageOpen && (backstageView === 'transfer' || backstageView === 'export' || backstageView === 'restore') && selectedExporter) {
       void refreshHealth();
       const nextScope = selectedExporter.supportedScopes.includes(exportScope)
         ? exportScope
@@ -155,7 +153,7 @@ export function BackstageAndModals() {
       setExportScope(nextScope);
       setExportPath(buildDefaultExportFileName(selectedExporter.id, nextScope));
     }
-  }, [exportModalOpen, manifest?.title, refreshHealth]);
+  }, [backstageOpen, backstageView, manifest?.title, refreshHealth]);
 
   useEffect(() => {
     setCloseToTray(desktopSettings?.closeToTray ?? true);
@@ -300,11 +298,8 @@ export function BackstageAndModals() {
             <button type="button" className={`bs-nav-item${backstageView === 'home' ? ' active' : ''}`} onClick={() => openBackstage('home')}>
               <FolderOpen size={15} /> 工作区与最近
             </button>
-            <button type="button" className={`bs-nav-item${backstageView === 'export' ? ' active' : ''}`} onClick={() => { closeBackstage(); setExportModalOpen(true); }}>
-              <Package size={15} /> 导出分发包
-            </button>
-            <button type="button" className={`bs-nav-item${backstageView === 'restore' ? ' active' : ''}`} onClick={() => { closeBackstage(); setRestoreModalOpen(true); }}>
-              <ArchiveRestore size={15} /> 导入/恢复归档包
+            <button type="button" className={`bs-nav-item${backstageView === 'transfer' ? ' active' : ''}`} onClick={() => { openBackstage('transfer'); void refreshHealth(); }}>
+              <Package size={15} /> 导入与导出
             </button>
             <button type="button" className={`bs-nav-item${backstageView === 'health' ? ' active' : ''}`} onClick={() => { openBackstage('health'); void refreshHealth(); }}>
               <HeartPulse size={15} /> 文档集健康维护
@@ -747,244 +742,241 @@ export function BackstageAndModals() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
 
-      {/* Export Modal (Extensible IWorkspaceExporter Registry) */}
-      {exportModalOpen && selectedExporter && (
-        <div id="export-modal" className="modal-backdrop open">
-          <div className="modal-box" style={{ maxWidth: 540 }}>
-            <div className="modal-hdr">
-              <h3>导出文档集（多格式可扩展）</h3>
-              <button type="button" className="mini-icon-btn" onClick={() => setExportModalOpen(false)}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className="modal-body">
-              <div className="form-field">
-                <label>选择导出格式</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-                  {exporters.map((exp) => {
-                    const active = exp.id === selectedExporter.id;
-                    return (
-                      <button
-                        key={exp.id}
-                        type="button"
-                        className={`r-btn${active ? ' active' : ''}`}
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'flex-start',
-                          gap: 3,
-                          padding: '9px 10px',
-                          height: 'auto',
-                          textAlign: 'left',
-                          border: active ? '1.5px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
-                        }}
-                        onClick={() => handleSelectExportFormat(exp.id)}
-                      >
-                        <strong style={{ fontSize: 12.5 }}>{exp.label}</strong>
-                        <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--code-font)' }}>
-                          *.{exp.extension}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                  {selectedExporter.description}
-                </div>
-              </div>
+            {backstageView === 'transfer' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 780 }}>
+                <h2 style={{ marginBottom: 2 }}>导入与导出</h2>
 
-              {selectedExporter.id === 'mdset-zip' && (
-                <div className="stat-row">
-                  <div className="stat-tile"><div className="stat-tile-val">{pageCount}</div><div className="stat-tile-lbl">正式页面 (.md)</div></div>
-                  <div className="stat-tile"><div className="stat-tile-val">{Math.max(0, (healthReport?.totalAssets ?? 0) - (healthReport?.orphanAssets.length ?? 0))}</div><div className="stat-tile-lbl">有效托管图片</div></div>
-                  <div className="stat-tile"><div className="stat-tile-val" style={{ color: 'var(--danger)' }}>{healthReport?.orphanAssets.length ?? 0}</div><div className="stat-tile-lbl">孤儿图片</div></div>
-                </div>
-              )}
-
-              {selectedExporter.supportedScopes.length > 1 && (
-                <div className="form-field">
-                  <label>导出范围</label>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      type="button"
-                      className={`r-btn r-btn-sm${exportScope === 'workspace' ? ' active' : ''}`}
-                      onClick={() => {
-                        setExportScope('workspace');
-                        setExportPath(buildDefaultExportFileName(selectedExporter.id, 'workspace'));
-                      }}
-                    >
-                      整套文档集合并 ({pageCount} 页)
-                    </button>
-                    <button
-                      type="button"
-                      className={`r-btn r-btn-sm${exportScope === 'current-page' ? ' active' : ''}`}
-                      onClick={() => {
-                        setExportScope('current-page');
-                        setExportPath(buildDefaultExportFileName(selectedExporter.id, 'current-page'));
-                      }}
-                    >
-                      仅导出当前页
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="form-field">
-                <label>输出文件路径</label>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="form-input" style={{ flex: 1 }} value={exportPath} onChange={(e) => setExportPath(e.target.value)} />
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    onClick={async () => {
-                      const defName = exportPath || buildDefaultExportFileName(selectedExporter.id, exportScope);
-                      const picked =
-                        selectedExporter.id === 'mdset-zip'
-                          ? await bridge.pickSaveArchive(defName)
-                          : await bridge.pickSaveFile(defName, selectedExporter.filterLabel, selectedExporter.extension);
-                      if (picked) setExportPath(picked);
-                    }}
-                  >
-                    选择...
-                  </button>
-                </div>
-              </div>
-
-              {selectedExporter.id === 'mdset-zip' && (
-                <>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
-                    <input type="checkbox" checked={excludeOrphans} onChange={(e) => setExcludeOrphans(e.target.checked)} />
-                    <span>自动剔除未引用孤儿图片（默认排除 <code>workspace.local.json</code> 与 <code>.git/</code>）</span>
-                  </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
-                    <input type="checkbox" checked={encryptEnabled} onChange={(e) => setEncryptEnabled(e.target.checked)} />
-                    <span>启用密码加密（零依赖 PBKDF2-SHA256 + AES-256-GCM 认证套壳）</span>
-                  </label>
-                  {encryptEnabled && (
-                    <div className="form-field">
-                      <label>归档加密口令</label>
-                      <input
-                        className="form-input"
-                        type="password"
-                        placeholder="请输入至少 6 位口令..."
-                        value={exportPassword}
-                        onChange={(e) => setExportPassword(e.target.value)}
-                      />
+                {/* 导出文档集卡片 */}
+                {selectedExporter && (
+                  <div className="comment-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Package size={15} /> 导出文档集（多格式可扩展）
+                      </strong>
+                      <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        当前工作区：{manifest?.title || '未命名'}
+                      </span>
                     </div>
-                  )}
-                </>
-              )}
 
-              {selectedExporter.id === 'single-md' && exportScope === 'workspace' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
-                  <input type="checkbox" checked={includeMergedToc} onChange={(e) => setIncludeMergedToc(e.target.checked)} />
-                  <span>在合并文档顶部自动生成章节目录</span>
-                </label>
-              )}
+                    <div className="form-field">
+                      <label>选择导出格式</label>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                        {exporters.map((exp) => {
+                          const active = exp.id === selectedExporter.id;
+                          return (
+                            <button
+                              key={exp.id}
+                              type="button"
+                              className={`r-btn${active ? ' active' : ''}`}
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'flex-start',
+                                gap: 3,
+                                padding: '9px 10px',
+                                height: 'auto',
+                                textAlign: 'left',
+                                border: active ? '1.5px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
+                              }}
+                              onClick={() => handleSelectExportFormat(exp.id)}
+                            >
+                              <strong style={{ fontSize: 12.5 }}>{exp.label}</strong>
+                              <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--code-font)' }}>
+                                *.{exp.extension}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                        {selectedExporter.description}
+                      </div>
+                    </div>
 
-              {selectedExporter.id === 'png-image' && (
-                <div className="form-field">
-                  <label>输出清晰度</label>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      type="button"
-                      className={`r-btn r-btn-sm${pngScale === 2 ? ' active' : ''}`}
-                      onClick={() => setPngScale(2)}
-                    >
-                      2x 高清（推荐）
-                    </button>
-                    <button
-                      type="button"
-                      className={`r-btn r-btn-sm${pngScale === 1 ? ' active' : ''}`}
-                      onClick={() => setPngScale(1)}
-                    >
-                      1x 标准体积
-                    </button>
+                    {selectedExporter.id === 'mdset-zip' && (
+                      <div className="stat-row">
+                        <div className="stat-tile"><div className="stat-tile-val">{pageCount}</div><div className="stat-tile-lbl">正式页面 (.md)</div></div>
+                        <div className="stat-tile"><div className="stat-tile-val">{Math.max(0, (healthReport?.totalAssets ?? 0) - (healthReport?.orphanAssets.length ?? 0))}</div><div className="stat-tile-lbl">有效托管图片</div></div>
+                        <div className="stat-tile"><div className="stat-tile-val" style={{ color: 'var(--danger)' }}>{healthReport?.orphanAssets.length ?? 0}</div><div className="stat-tile-lbl">孤儿图片</div></div>
+                      </div>
+                    )}
+
+                    {selectedExporter.supportedScopes.length > 1 && (
+                      <div className="form-field">
+                        <label>导出范围</label>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={`r-btn r-btn-sm${exportScope === 'workspace' ? ' active' : ''}`}
+                            onClick={() => {
+                              setExportScope('workspace');
+                              setExportPath(buildDefaultExportFileName(selectedExporter.id, 'workspace'));
+                            }}
+                          >
+                            整套文档集合并 ({pageCount} 页)
+                          </button>
+                          <button
+                            type="button"
+                            className={`r-btn r-btn-sm${exportScope === 'current-page' ? ' active' : ''}`}
+                            onClick={() => {
+                              setExportScope('current-page');
+                              setExportPath(buildDefaultExportFileName(selectedExporter.id, 'current-page'));
+                            }}
+                          >
+                            仅导出当前页
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="form-field">
+                      <label>输出文件路径</label>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <input className="form-input" style={{ flex: 1 }} value={exportPath} onChange={(e) => setExportPath(e.target.value)} />
+                        <button
+                          type="button"
+                          className="tb-btn"
+                          onClick={async () => {
+                            const defName = exportPath || buildDefaultExportFileName(selectedExporter.id, exportScope);
+                            const picked =
+                              selectedExporter.id === 'mdset-zip'
+                                ? await bridge.pickSaveArchive(defName)
+                                : await bridge.pickSaveFile(defName, selectedExporter.filterLabel, selectedExporter.extension);
+                            if (picked) setExportPath(picked);
+                          }}
+                        >
+                          选择...
+                        </button>
+                      </div>
+                    </div>
+
+                    {selectedExporter.id === 'mdset-zip' && (
+                      <>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
+                          <input type="checkbox" checked={excludeOrphans} onChange={(e) => setExcludeOrphans(e.target.checked)} />
+                          <span>自动剔除未引用孤儿图片（默认排除 <code>workspace.local.json</code> 与 <code>.git/</code>）</span>
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
+                          <input type="checkbox" checked={encryptEnabled} onChange={(e) => setEncryptEnabled(e.target.checked)} />
+                          <span>启用密码加密（零依赖 PBKDF2-SHA256 + AES-256-GCM 认证套壳）</span>
+                        </label>
+                        {encryptEnabled && (
+                          <div className="form-field">
+                            <label>归档加密口令</label>
+                            <input
+                              className="form-input"
+                              type="password"
+                              placeholder="请输入至少 6 位口令..."
+                              value={exportPassword}
+                              onChange={(e) => setExportPassword(e.target.value)}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {selectedExporter.id === 'single-md' && exportScope === 'workspace' && (
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
+                        <input type="checkbox" checked={includeMergedToc} onChange={(e) => setIncludeMergedToc(e.target.checked)} />
+                        <span>在合并文档顶部自动生成章节目录</span>
+                      </label>
+                    )}
+
+                    {selectedExporter.id === 'png-image' && (
+                      <div className="form-field">
+                        <label>输出清晰度</label>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={`r-btn r-btn-sm${pngScale === 2 ? ' active' : ''}`}
+                            onClick={() => setPngScale(2)}
+                          >
+                            2x 高清（推荐）
+                          </button>
+                          <button
+                            type="button"
+                            className={`r-btn r-btn-sm${pngScale === 1 ? ' active' : ''}`}
+                            onClick={() => setPngScale(1)}
+                          >
+                            1x 标准体积
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="tb-btn primary"
+                        disabled={exportingBusy}
+                        onClick={() => void handleConfirmExport()}
+                      >
+                        {exportingBusy ? '导出中...' : `导出 ${selectedExporter.label}`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 导入 / 恢复归档包卡片 */}
+                <div className={`comment-card${shakeBox ? ' shake-error' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <ArchiveRestore size={15} /> 导入 / 恢复归档包 (*.mdset.zip)
+                  </strong>
+
+                  <div className="form-field">
+                    <label>归档包路径 (*.mdset.zip)</label>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input className="form-input" style={{ flex: 1 }} placeholder="请选择归档文件..." value={restoreArchivePath} onChange={(e) => setRestoreArchivePath(e.target.value)} />
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        onClick={async () => {
+                          const picked = await bridge.pickArchiveFile();
+                          if (picked) setRestoreArchivePath(picked);
+                        }}
+                      >
+                        浏览...
+                      </button>
+                    </div>
+                  </div>
+                  <div className="form-field">
+                    <label>恢复目标父目录（自动新建独立子目录，含 Zip Slip 防护）</label>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input className="form-input" style={{ flex: 1 }} placeholder="选择解压恢复父目录..." value={restoreParentDir} onChange={(e) => setRestoreParentDir(e.target.value)} />
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        onClick={async () => {
+                          const picked = await bridge.pickFolder('选择恢复目标父目录');
+                          if (picked) setRestoreParentDir(picked);
+                        }}
+                      >
+                        选择...
+                      </button>
+                    </div>
+                  </div>
+                  <div className="form-field">
+                    <label>解密口令（未加密归档可留空）</label>
+                    <input
+                      className="form-input"
+                      type="password"
+                      placeholder="请输入归档解密口令..."
+                      value={restorePassword}
+                      onChange={(e) => {
+                        setRestorePassword(e.target.value);
+                        setRestoreError(null);
+                      }}
+                    />
+                    {restoreError && <div className="error-inline visible">{restoreError}</div>}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button type="button" className="tb-btn" onClick={() => void handleRestoreAction(true)}>临时只读预览</button>
+                    <button type="button" className="tb-btn primary" onClick={() => void handleRestoreAction(false)}>解密并恢复到本地目录</button>
                   </div>
                 </div>
-              )}
-            </div>
-            <div className="modal-ftr">
-              <button type="button" className="tb-btn" onClick={() => setExportModalOpen(false)}>取消</button>
-              <button
-                type="button"
-                className="tb-btn primary"
-                disabled={exportingBusy}
-                onClick={() => void handleConfirmExport()}
-              >
-                {exportingBusy ? '导出中...' : `导出 ${selectedExporter.label}`}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Restore / Decrypt Modal */}
-      {restoreModalOpen && (
-        <div id="restore-modal" className="modal-backdrop open">
-          <div className={`modal-box${shakeBox ? ' shake-error' : ''}`}>
-            <div className="modal-hdr">
-              <h3>导入 / 恢复归档包 (*.mdset.zip)</h3>
-              <button type="button" className="mini-icon-btn" onClick={() => setRestoreModalOpen(false)}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className="modal-body">
-              <div className="form-field">
-                <label>归档包路径 (*.mdset.zip)</label>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="form-input" style={{ flex: 1 }} placeholder="请选择归档文件..." value={restoreArchivePath} onChange={(e) => setRestoreArchivePath(e.target.value)} />
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    onClick={async () => {
-                      const picked = await bridge.pickArchiveFile();
-                      if (picked) setRestoreArchivePath(picked);
-                    }}
-                  >
-                    浏览...
-                  </button>
-                </div>
               </div>
-              <div className="form-field">
-                <label>恢复目标父目录（自动新建独立子目录，含 Zip Slip 防护）</label>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="form-input" style={{ flex: 1 }} placeholder="选择解压恢复父目录..." value={restoreParentDir} onChange={(e) => setRestoreParentDir(e.target.value)} />
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    onClick={async () => {
-                      const picked = await bridge.pickFolder('选择恢复目标父目录');
-                      if (picked) setRestoreParentDir(picked);
-                    }}
-                  >
-                    选择...
-                  </button>
-                </div>
-              </div>
-              <div className="form-field">
-                <label>解密口令（未加密归档可留空）</label>
-                <input
-                  className="form-input"
-                  type="password"
-                  placeholder="请输入归档解密口令..."
-                  value={restorePassword}
-                  onChange={(e) => {
-                    setRestorePassword(e.target.value);
-                    setRestoreError(null);
-                  }}
-                />
-                {restoreError && <div className="error-inline visible">{restoreError}</div>}
-              </div>
-            </div>
-            <div className="modal-ftr">
-              <button type="button" className="tb-btn" onClick={() => void handleRestoreAction(true)}>临时只读预览</button>
-              <button type="button" className="tb-btn primary" onClick={() => void handleRestoreAction(false)}>解密并恢复到本地目录</button>
-            </div>
+            )}
           </div>
         </div>
       )}

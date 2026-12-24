@@ -243,7 +243,7 @@ interface StudioState {
 
   // Overlays & Modals
   backstageOpen: boolean;
-  backstageView: 'home' | 'export' | 'restore' | 'health' | 'display' | 'settings';
+  backstageView: 'home' | 'transfer' | 'export' | 'restore' | 'health' | 'display' | 'settings';
   exportModalOpen: boolean;
   restoreModalOpen: boolean;
   diffModalOpen: boolean;
@@ -293,7 +293,7 @@ interface StudioState {
   setRightPanelTab: (tab: 'comments' | 'assets' | 'backlinks') => void;
   setFocusMode: (on: boolean) => void;
   setFindBarOpen: (open: boolean) => void;
-  openBackstage: (view?: 'home' | 'export' | 'restore' | 'health' | 'display' | 'settings') => void;
+  openBackstage: (view?: 'home' | 'transfer' | 'export' | 'restore' | 'health' | 'display' | 'settings') => void;
   closeBackstage: () => void;
   setExportModalOpen: (open: boolean) => void;
   setRestoreModalOpen: (open: boolean) => void;
@@ -901,10 +901,24 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setRightPanelTab: (rightPanelTab) => set({ rightPanelTab, rightPanelVisible: true }),
   setFocusMode: (focusMode) => set({ focusMode }),
   setFindBarOpen: (findBarOpen) => set({ findBarOpen }),
-  openBackstage: (view = 'home') => set({ backstageOpen: true, backstageView: view }),
+  openBackstage: (view = 'home') =>
+    set({
+      backstageOpen: true,
+      backstageView: view === 'export' || view === 'restore' ? 'transfer' : view,
+    }),
   closeBackstage: () => set({ backstageOpen: false }),
-  setExportModalOpen: (exportModalOpen) => set({ exportModalOpen }),
-  setRestoreModalOpen: (restoreModalOpen) => set({ restoreModalOpen }),
+  setExportModalOpen: (exportModalOpen) =>
+    set(
+      exportModalOpen
+        ? { exportModalOpen: false, backstageOpen: true, backstageView: 'transfer' }
+        : { exportModalOpen: false }
+    ),
+  setRestoreModalOpen: (restoreModalOpen) =>
+    set(
+      restoreModalOpen
+        ? { restoreModalOpen: false, backstageOpen: true, backstageView: 'transfer' }
+        : { restoreModalOpen: false }
+    ),
   setDiffModalOpen: (diffModalOpen) => set({ diffModalOpen }),
   setStatsModalOpen: (statsModalOpen) => set({ statsModalOpen }),
 

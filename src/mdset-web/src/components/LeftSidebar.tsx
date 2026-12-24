@@ -2,16 +2,20 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  ClipboardCopy,
+  Copy,
   FilePlus,
   FileText,
   FolderOpen,
   FolderPlus,
+  ImageDown,
   Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getWorkspaceBridge } from '../bridge/webViewBridge';
+import { getExporter } from '../export/exportRegistry';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { PageNode } from '../types/workspace';
 
@@ -46,6 +50,7 @@ function extractOutlineHeadings(md: string): Array<{ level: number; text: string
 export function LeftSidebar({ onSelectHeadingIndex }: LeftSidebarProps) {
   const {
     manifest,
+    rootDir,
     unfiledPaths,
     activePageId,
     activePagePath,
@@ -63,6 +68,7 @@ export function LeftSidebar({ onSelectHeadingIndex }: LeftSidebarProps) {
     deletePage,
     movePageNode,
     adoptUnfiledPage,
+    showToast,
   } = useStudioStore();
 
   const [dragSourceId, setDragSourceId] = useState<string | null>(null);
@@ -375,6 +381,7 @@ export function LeftSidebar({ onSelectHeadingIndex }: LeftSidebarProps) {
           >
             <FolderPlus size={13} /> 新建子页面
           </button>
+          <div className="tree-ctx-sep" />
           <button
             type="button"
             className="tree-ctx-item"
@@ -385,7 +392,71 @@ export function LeftSidebar({ onSelectHeadingIndex }: LeftSidebarProps) {
           >
             <FolderOpen size={13} /> 在资源管理器定位
           </button>
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => {
+              const rel = ctxMenu.node.path;
+              void navigator.clipboard.writeText(rel).then(() => showToast(`已复制相对路径: ${rel}`));
+              setCtxMenu(null);
+            }}
+          >
+            <Copy size={13} /> 复制相对路径
+          </button>
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => {
+              const abs = rootDir
+                ? `${rootDir.replace(/[\\/]+$/, '')}\\${ctxMenu.node.path.replace(/\//g, '\\')}`
+                : ctxMenu.node.path;
+              void navigator.clipboard.writeText(abs).then(() => showToast(`已复制绝对路径: ${abs}`));
+              setCtxMenu(null);
+            }}
+          >
+            <ClipboardCopy size={13} /> 复制绝对路径
+          </button>
           <div className="tree-ctx-sep" />
+          <button
+            type="button"
+            className="tree-ctx-item"
+            onClick={() => {
+              const targetNode = ctxMenu.node;
+              setCtxMenu(null);
+              void (async () => {
+                if (!manifest) return;
+                const exporter = getExporter('png-image');
+                if (!exporter) {
+                  showToast('未找到 PNG 导出器');
+                  return;
+                }
+                const bridge = getWorkspaceBridge();
+                const safeName = targetNode.title.replace(/[\\/:*?"<>|]/g, '_').trim() || 'page';
+                const targetPath = await bridge.pickSaveFile(`${safeName}.png`, exporter.filterLabel, exporter.extension);
+                if (!targetPath) return;
+                try {
+                  const isActive = targetNode.id === activePageId;
+                  const pageMd = isActive ? currentMarkdown : await bridge.readPage(targetNode.path);
+                  const res = await exporter.export({
+                    bridge,
+                    manifest,
+                    activePageId: targetNode.id,
+                    activePagePath: targetNode.path,
+                    activePageTitle: targetNode.title,
+                    currentMarkdown: pageMd,
+                    targetPath,
+                    scope: 'current-page',
+                    options: { scale: 2, useLiveDom: isActive },
+                  });
+                  showToast(res.summary);
+                } catch (err: any) {
+                  showToast(`导出 PNG 失败: ${err?.message ?? err}`);
+                }
+              })();
+            }}
+          >
+            <ImageDown size={13} /> 导出单文件PNG
+          </button>
           <button
             type="button"
             className="tree-ctx-item"

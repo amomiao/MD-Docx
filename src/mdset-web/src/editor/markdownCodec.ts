@@ -22,29 +22,69 @@ const DANGEROUS_TAGS = new Set([
   'APPLET',
   'TEMPLATE',
 ]);
-const UNSAFE_URI_RE = /^\s*(javascript|vbscript|data:(?!image\/(?:png|jpe?g|gif|webp|svg\+xml|bmp|ico);))/i;
+const UNSAFE_HREF_RE = /^\s*(javascript|vbscript|data):/i;
+const UNSAFE_IMG_SRC_RE = /^\s*(javascript|vbscript|data:(?!image\/(?:png|jpe?g|gif|webp|svg\+xml|bmp|ico);))/i;
 
-/** 将代码块外的 <!-- mdset:toc:start/end --> 锚块替换为受控占位标签，防止 TipTap 解析时吞掉注释 */
-function protectTocMarkersBeforeParse(markdown: string): string {
+/** 将代码块外的 <!-- mdset:toc:start/end --> 与 $$...$$ 块级公式预处理为受控占位标签 */
+function protectSpecialBlocksBeforeParse(markdown: string): string {
   const lines = (markdown ?? '').replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
   let inFence = false;
+
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
     if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
       inFence = !inFence;
+      out.push(lines[i]);
       continue;
     }
-    if (inFence) continue;
-    if (trimmed === '<!-- mdset:toc:start -->') {
-      lines[i] = '\n<div data-mdset-toc-marker="start"></div>\n';
-    } else if (trimmed === '<!-- mdset:toc:end -->') {
-      lines[i] = '\n<div data-mdset-toc-marker="end"></div>\n';
+
+    if (inFence) {
+      out.push(lines[i]);
+      continue;
     }
+
+    if (trimmed === '<!-- mdset:toc:start -->') {
+      out.push('', '<div data-mdset-toc-marker="start"></div>', '');
+      continue;
+    }
+
+    if (trimmed === '<!-- mdset:toc:end -->') {
+      out.push('', '<div data-mdset-toc-marker="end"></div>', '');
+      continue;
+    }
+
+    // 单行 $$ ... $$ 块级公式
+    if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
+      const latex = trimmed.slice(2, -2).trim();
+      out.push('', `<div data-mdset-math-block="${encodeURIComponent(latex)}"></div>`, '');
+      continue;
+    }
+
+    // 多行 $$ ... $$ 块级公式
+    if (trimmed === '$$') {
+      let closeIdx = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        if (lines[j].trim() === '$$') {
+          closeIdx = j;
+          break;
+        }
+      }
+      if (closeIdx > i) {
+        const latex = lines.slice(i + 1, closeIdx).join('\n').trim();
+        out.push('', `<div data-mdset-math-block="${encodeURIComponent(latex)}"></div>`, '');
+        i = closeIdx;
+        continue;
+      }
+    }
+
+    out.push(lines[i]);
   }
-  return lines.join('\n');
+
+  return out.join('\n');
 }
 
-/** 对 DOMParser 产出的惰性文档树执行严格 XSS 清洗（绝不触发内联事件） */
+/** 对 DOMParser 产出的惰性文档树执行严格 XSS 清洗（绝不触发内联事件；对 href 拦截全部 data: URI） */
 function sanitizeParsedDom(root: HTMLElement): void {
   const elements = Array.from(root.querySelectorAll('*'));
   for (const el of elements) {
@@ -58,8 +98,18 @@ function sanitizeParsedDom(root: HTMLElement): void {
         el.removeAttribute(attr.name);
         continue;
       }
-      if ((nameLower === 'href' || nameLower === 'src' || nameLower === 'xlink:href') && UNSAFE_URI_RE.test(attr.value)) {
-        el.removeAttribute(attr.name);
+      if (nameLower === 'href' || nameLower === 'xlink:href') {
+        if (UNSAFE_HREF_RE.test(attr.value)) {
+          el.removeAttribute(attr.name);
+        }
+        continue;
+      }
+      if (nameLower === 'src') {
+        const isImg = el.tagName === 'IMG';
+        const re = isImg ? UNSAFE_IMG_SRC_RE : UNSAFE_HREF_RE;
+        if (re.test(attr.value)) {
+          el.removeAttribute(attr.name);
+        }
       }
     }
   }
@@ -116,6 +166,41 @@ export function createPatchedMarkdownIt(): MarkdownIt {
     return true;
   });
 
+  // $...$ 行内 LaTeX 公式规则（规避货币金额如 $100 与空白起止）
+  md.inline.ruler.before('escape', 'mdset_inline_math', (state, silent) => {
+    const start = state.pos;
+    if (state.src.charCodeAt(start) !== 0x24) return false; // '$'
+    if (state.src.charCodeAt(start + 1) === 0x24) return false; // 跳过 '$$'
+    if (start > 0 && state.src.charCodeAt(start - 1) === 0x5c) return false; // 跳过 '\$'
+    const nextChar = state.src.charAt(start + 1);
+    if (!nextChar || /\s/.test(nextChar)) return false;
+
+    let end = start + 1;
+    let found = -1;
+    while (end < state.posMax) {
+      const ch = state.src.charCodeAt(end);
+      if (ch === 0x0a) break; // 行内公式不跨换行
+      if (ch === 0x24 && state.src.charCodeAt(end - 1) !== 0x5c) {
+        found = end;
+        break;
+      }
+      end++;
+    }
+    if (found === -1 || found === start + 1) return false;
+    const content = state.src.slice(start + 1, found);
+    if (/\s$/.test(content)) return false;
+    // 避免把纯数字价格（如 $100 与 $200 之间）误识别为公式
+    const afterChar = state.src.charAt(found + 1);
+    if (afterChar && /[0-9]/.test(afterChar)) return false;
+
+    if (!silent) {
+      const token = state.push('html_inline', '', 0);
+      token.content = `<span data-mdset-inline-math="${encodeURIComponent(content)}"></span>`;
+    }
+    state.pos = found + 1;
+    return true;
+  });
+
   const withoutNewLine = <T extends (...args: any[]) => string>(renderer: T): T => {
     return ((...args: any[]) => {
       const rendered = renderer(...args);
@@ -136,9 +221,9 @@ export function createPatchedMarkdownIt(): MarkdownIt {
 
 const sharedMd = createPatchedMarkdownIt();
 
-/** 将纯文本 Markdown 转换为供 TipTap 解析的规范化安全 HTML（惰性 DOMParser 清洗 + TOC 锚块保护 + Callout / TaskList / 双源 Image） */
+/** 将纯文本 Markdown 转换为供 TipTap 解析的规范化安全 HTML（惰性 DOMParser 清洗 + TOC 锚块与公式保护 + Callout / TaskList / 双源 Image） */
 export function parseMarkdownToTipTapHtml(markdown: string, resolveAssetUrl?: AssetUrlResolver): string {
-  const preparedMd = protectTocMarkersBeforeParse(markdown ?? '');
+  const preparedMd = protectSpecialBlocksBeforeParse(markdown ?? '');
   const rendered = sharedMd.render(preparedMd);
   // 使用 DOMParser 惰性文档解析，防止不可信 Markdown 中的 <img onerror=...> 在进入 TipTap 前执行脚本
   const parsedDoc = new DOMParser().parseFromString(rendered, 'text/html');
@@ -222,6 +307,16 @@ export function parseMarkdownToTipTapHtml(markdown: string, resolveAssetUrl?: As
     }
   });
 
+  // 4.1 剥离仅包裹单张图片的 <p><img ...></p>：MdImageNode 为块级节点，若保留外层 <p> 会被 ProseMirror 拆出幽灵空行 <p></p>
+  container.querySelectorAll('p').forEach((p) => {
+    const meaningfulChildren = Array.from(p.childNodes).filter(
+      (n) => !(n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length === 0)
+    );
+    if (meaningfulChildren.length === 1 && meaningfulChildren[0] instanceof HTMLElement && meaningfulChildren[0].tagName === 'IMG') {
+      p.replaceWith(meaningfulChildren[0]);
+    }
+  });
+
   // 5. 相对链接解码：防止 markdown-it 将中文路径编码为 %E6%9B%B4 后在编辑态残留
   container.querySelectorAll('a[href]').forEach((a) => {
     const rawHref = a.getAttribute('href') ?? '';
@@ -277,6 +372,15 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
       state.write(`<!-- mdset:toc:${kind} -->`);
       state.closeBlock(node);
     },
+    mathBlock(state, node) {
+      const latex = String(node.attrs.latex || '').trim();
+      state.write(`$$\n${latex}\n$$`);
+      state.closeBlock(node);
+    },
+    inlineMath(state, node) {
+      const latex = String(node.attrs.latex || '').trim();
+      state.write(`$${latex}$`);
+    },
     codeBlock(state, node) {
       const lang = node.attrs.language || '';
       state.write('```' + lang + '\n');
@@ -327,10 +431,38 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
           if (colIdx > 0) state.write(' | ');
           const textParts: string[] = [];
           cell.forEach((child) => {
+            if (child.type.name === 'image') {
+              // 严守双源隔离：tableCell 内的块级 image 是无子节点的叶子节点，
+              // prosemirror-markdown 的 serialize(child) 仅渲染子节点会返回空串，必须显式序列化！
+              const rawSrc = decodeRelativeLinkHref((child.attrs.mdSrc || child.attrs.src || '').trim());
+              const alt = String(child.attrs.alt || '').replace(/\|/g, '\\|');
+              const width = typeof child.attrs.width === 'number' && child.attrs.width > 0 ? child.attrs.width : null;
+              if (width) {
+                const safeAlt = alt.replace(/"/g, '&quot;');
+                const safeSrc = rawSrc.replace(/"/g, '&quot;');
+                textParts.push(`<img src="${safeSrc}" alt="${safeAlt}" width="${width}" />`);
+              } else {
+                const title = child.attrs.title ? ` "${String(child.attrs.title).replace(/"/g, '\\"')}"` : '';
+                textParts.push(`![${alt}](${rawSrc}${title})`);
+              }
+              return;
+            }
+            if (child.type.name === 'mathBlock') {
+              const latex = String(child.attrs.latex || '').replace(/\r?\n/g, ' ').trim();
+              textParts.push(`$$${latex}$$`);
+              return;
+            }
             const sub = serializerRef.current ? serializerRef.current.serialize(child) : child.textContent;
-            textParts.push(sub.replace(/\|/g, '\\|').replace(/\n/g, ' ').trim());
+            // GFM 表格单行约束：单元格内段落换行与 Shift+Enter 软/硬换行统一持久化为 <br>，避免重启后挤成一行
+            const normalized = sub
+              .trim()
+              .replace(/\|/g, '\\|')
+              .replace(/(?: {2}|\\)?\r?\n/g, '<br>');
+            if (normalized) {
+              textParts.push(normalized);
+            }
           });
-          state.write(textParts.join(' ').trim());
+          state.write(textParts.join('<br>'));
         });
         state.write(' |');
         state.ensureNewLine();
@@ -348,9 +480,18 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
     image(state, node) {
       // 严守双源隔离：永远优先序列化解码后的 mdSrc，绝不将 mdset:// 或 %E6%9B%B4 写入磁盘 .md
       const rawSrc = decodeRelativeLinkHref((node.attrs.mdSrc || node.attrs.src || '').trim());
-      const alt = state.esc(node.attrs.alt || '');
-      const title = node.attrs.title ? ` "${String(node.attrs.title).replace(/"/g, '\\"')}"` : '';
-      state.write(`![${alt}](${rawSrc}${title})`);
+      const width = typeof node.attrs.width === 'number' && node.attrs.width > 0 ? node.attrs.width : null;
+      if (width) {
+        const safeAlt = String(node.attrs.alt || '').replace(/"/g, '&quot;');
+        const safeSrc = rawSrc.replace(/"/g, '&quot;');
+        const safeTitle = node.attrs.title ? ` title="${String(node.attrs.title).replace(/"/g, '&quot;')}"` : '';
+        state.write(`<img src="${safeSrc}" alt="${safeAlt}"${safeTitle} width="${width}" />`);
+      } else {
+        const alt = state.esc(node.attrs.alt || '');
+        const title = node.attrs.title ? ` "${String(node.attrs.title).replace(/"/g, '\\"')}"` : '';
+        state.write(`![${alt}](${rawSrc}${title})`);
+      }
+      state.closeBlock(node);
     },
     hardBreak(state, node, parent, index) {
       for (let i = index + 1; i < parent.childCount; i++) {

@@ -18,7 +18,7 @@ import {
 function createHeadlessEditor(markdown: string, resolveAsset?: (src: string) => string) {
   const html = parseMarkdownToTipTapHtml(markdown, resolveAsset);
   return new Editor({
-    extensions: buildMdSetExtensions(),
+    extensions: buildMdSetExtensions({ enableNodeViews: false }),
     content: html,
   });
 }
@@ -129,13 +129,15 @@ describe('MDSet Markdown Bidirectional Round-Trip Gate', () => {
     expect(serialized).not.toContain('%E6%9B%B4');
   });
 
-  it('sanitizes XSS payloads (<script>, onerror, javascript:) during inert HTML parsing', () => {
+  it('sanitizes XSS payloads (<script>, onerror, javascript:, href data:) while keeping safe data:image img src', () => {
     const hostileMd = [
       '# 不可信文档',
       '',
       '<script>window.__pwned = true;</script>',
       '<img src="x" onerror="window.__pwned = true" alt="bad" />',
       '<a href="javascript:alert(1)">恶意链接</a>',
+      '<a href="data:image/svg+xml;base64,PHN2Zz4=">SVG外链</a>',
+      '<img src="data:image/png;base64,iVBORw0KGgo=" alt="safe" />',
       '正常正文段落。',
     ].join('\n');
 
@@ -143,7 +145,315 @@ describe('MDSet Markdown Bidirectional Round-Trip Gate', () => {
     expect(html.toLowerCase()).not.toContain('<script');
     expect(html.toLowerCase()).not.toContain('onerror');
     expect(html.toLowerCase()).not.toContain('javascript:');
+    expect(html.toLowerCase()).not.toContain('href="data:');
+    expect(html).toContain('data:image/png;base64,iVBORw0KGgo=');
     expect(html).toContain('正常正文段落。');
+  });
+
+  it('round-trips block math ($$...$$) and inline math ($...$) while keeping literal currency ($100) untouched', () => {
+    const md = [
+      '# 公式测试',
+      '',
+      '质能方程 $E = mc^2$ 非常简洁，而价格 $100 与 $200 不应被误判。',
+      '',
+      '$$',
+      '\\int_0^\\infty e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}',
+      '$$',
+      '',
+    ].join('\n');
+
+    const editor = createHeadlessEditor(md);
+    const serialized = serializeTipTapDocToMarkdown(editor.state.doc);
+    editor.destroy();
+
+    expect(serialized).toContain('$E = mc^2$');
+    expect(serialized).toContain('$100');
+    expect(serialized).toContain('$200');
+    expect(serialized).toContain('$$\n\\int_0^\\infty e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}\n$$');
+  });
+
+  it('deletes empty nested list items safely across all variants (empty, ZWSP, NBSP, child-bearing, siblings, non-empty start, taskList)', () => {
+    const dispatchBs = (ed: Editor) => {
+      const ev = new KeyboardEvent('keydown', {
+        key: 'Backspace',
+        code: 'Backspace',
+        keyCode: 8,
+        which: 8,
+        bubbles: true,
+        cancelable: true,
+      });
+      return Boolean(ed.view.someProp('handleKeyDown', (f) => f(ed.view, ev)));
+    };
+
+    const assertVariant = (
+      html: string,
+      pickTarget: (text: string) => boolean,
+      verify: (afterMd: string) => void
+    ) => {
+      const ed = new Editor({
+        extensions: buildMdSetExtensions({ enableNodeViews: false }),
+        content: html,
+      });
+      let posHit = -1;
+      ed.state.doc.descendants((node, pos) => {
+        if (node.isTextblock && pickTarget(node.textContent)) {
+          posHit = pos + 1;
+        }
+      });
+      expect(posHit).toBeGreaterThan(0);
+      ed.commands.setTextSelection(posHit);
+      expect(dispatchBs(ed)).toBe(true);
+      const after = serializeTipTapDocToMarkdown(ed.state.doc);
+      ed.destroy();
+      verify(after);
+    };
+
+    // 1. 普通空嵌套项
+    assertVariant('<ol><li><p>文字</p><ol><li><p></p></li></ol></li></ol>', (t) => t === '', (after) => {
+      expect(after).toBe('1. 文字\n');
+    });
+
+    // 2. 含空格 / NBSP / 零宽字符(ZWSP)的空嵌套项
+    assertVariant('<ol><li><p>文字</p><ol><li><p>\u200B</p></li></ol></li></ol>', (t) => t === '\u200B', (after) => {
+      expect(after).toBe('1. 文字\n');
+    });
+    assertVariant('<ol><li><p>文字</p><ol><li><p>\u00A0</p></li></ol></li></ol>', (t) => t === '\u00A0', (after) => {
+      expect(after).toBe('1. 文字\n');
+    });
+
+    // 3. 带子列表的空嵌套项：剥离空壳并提升子项，保留父级文字
+    assertVariant(
+      '<ol><li><p>文字</p><ol><li><p></p><ol><li><p>子项</p></li></ol></li></ol></li></ol>',
+      (t) => t === '',
+      (after) => {
+        expect(after).toContain('1. 文字');
+        expect(after).toContain('   1. 子项');
+        expect(after).not.toContain('      1.');
+      }
+    );
+
+    // 4. 兄弟节点中的第 1 项 / 第 2 项为空
+    assertVariant(
+      '<ol><li><p>文字</p><ol><li><p></p></li><li><p>乙</p></li></ol></li></ol>',
+      (t) => t === '',
+      (after) => {
+        expect(after).toContain('1. 文字');
+        expect(after).toContain('   1. 乙');
+      }
+    );
+    assertVariant(
+      '<ol><li><p>文字</p><ol><li><p>甲</p></li><li><p></p></li></ol></li></ol>',
+      (t) => t === '',
+      (after) => {
+        expect(after).toContain('1. 文字');
+        expect(after).toContain('   1. 甲');
+      }
+    );
+
+    // 5. 非空嵌套项首字符前 Backspace -> 提升一级为顶层 2. 子正文（不摧毁列表项）
+    assertVariant(
+      '<ol><li><p>文字</p><ol><li><p>子正文</p></li></ol></li></ol>',
+      (t) => t === '子正文',
+      (after) => {
+        expect(after).toContain('1. 文字');
+        expect(after).toContain('2. 子正文');
+      }
+    );
+
+    // 6. 混合列表与任务列表嵌套空项
+    assertVariant('<ol><li><p>文字</p><ul><li><p></p></li></ul></li></ol>', (t) => t === '', (after) => {
+      expect(after).toBe('1. 文字\n');
+    });
+    assertVariant(
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>任务</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p></p></li></ul></li></ul>',
+      (t) => t === '',
+      (after) => {
+        expect(after).toBe('- [ ] 任务\n');
+      }
+    );
+
+    // 7. 列表项内多余的第 2 空段落
+    assertVariant('<ol><li><p>文字</p><p></p></li></ol>', (t) => t === '', (after) => {
+      expect(after).toBe('1. 文字\n');
+    });
+  });
+
+  it('preserves CJK punctuation separator when typing closing backtick in `AAA`、`BBB` without merging code marks', () => {
+    const editor = createHeadlessEditor('`AAA`、`BBB');
+    const endPos = editor.state.doc.content.size - 1;
+    editor.commands.setTextSelection(endPos);
+
+    // 模拟用户在 `BBB 末尾实际键入闭合反引号 `，触发 ProseMirror handleTextInput -> InputRule
+    const handled = editor.view.someProp('handleTextInput', (f) =>
+      f(editor.view, endPos, endPos, '`', () => editor.state.tr.insertText('`', endPos, endPos))
+    );
+    expect(handled).toBe(true);
+
+    const html = editor.getHTML();
+    const md = serializeTipTapDocToMarkdown(editor.state.doc);
+
+    expect(html).toContain('<code>AAA</code>、<code>BBB</code>');
+    expect(md).toBe('`AAA`、`BBB`\n');
+
+    // 验证闭合后继续输入普通字符不会继承 code mark
+    const afterPos = editor.state.selection.from;
+    editor.view.dispatch(editor.state.tr.insertText('普通', afterPos, afterPos));
+    expect(serializeTipTapDocToMarkdown(editor.state.doc)).toBe('`AAA`、`BBB`普通\n');
+
+    // 验证紧邻其他中文标点（，、；）、汉字及空格时也互不吞并、不合并
+    const mdCases = ['`AAA`，`BBB', '`AAA`；`BBB', '`AAA`和`BBB', '`AAA` `BBB'];
+    const expected = ['`AAA`，`BBB`\n', '`AAA`；`BBB`\n', '`AAA`和`BBB`\n', '`AAA` `BBB`\n'];
+    mdCases.forEach((raw, idx) => {
+      const ed = createHeadlessEditor(raw);
+      const pos = ed.state.doc.content.size - 1;
+      ed.commands.setTextSelection(pos);
+      ed.view.someProp('handleTextInput', (f) =>
+        f(ed.view, pos, pos, '`', () => ed.state.tr.insertText('`', pos, pos))
+      );
+      const out = serializeTipTapDocToMarkdown(ed.state.doc);
+      ed.destroy();
+      expect(out).toBe(expected[idx]);
+    });
+
+    editor.destroy();
+  });
+
+  it('handles top-level empty list item double Backspace without resurrecting item 2', () => {
+    const dispatchBs = (ed: Editor) => {
+      const ev = new KeyboardEvent('keydown', {
+        key: 'Backspace',
+        code: 'Backspace',
+        keyCode: 8,
+        which: 8,
+        bubbles: true,
+        cancelable: true,
+      });
+      return Boolean(ed.view.someProp('handleKeyDown', (f) => f(ed.view, ev)));
+    };
+
+    const ed = new Editor({
+      extensions: buildMdSetExtensions({ enableNodeViews: false }),
+      content: '<ol><li><p>第一项</p></li><li><p></p></li></ol>',
+    });
+    let emptyPos = -1;
+    ed.state.doc.descendants((node, pos) => {
+      if (node.isTextblock && node.textContent === '') emptyPos = pos + 1;
+    });
+    expect(emptyPos).toBeGreaterThan(0);
+    ed.commands.setTextSelection(emptyPos);
+
+    // 第 1 次 Backspace：删除顶级 "2." 退回空段落
+    expect(dispatchBs(ed)).toBe(true);
+    expect(ed.getHTML()).toBe('<ol><li><p>第一项</p></li></ol><p></p>');
+
+    // 第 2 次 Backspace：直接删除空段落并回到 "1. 第一项" 末尾，绝不复活 "2."
+    expect(dispatchBs(ed)).toBe(true);
+    expect(ed.getHTML()).toBe('<ol><li><p>第一项</p></li></ol>');
+    expect(serializeTipTapDocToMarkdown(ed.state.doc)).toBe('1. 第一项\n');
+    ed.destroy();
+  });
+
+  it('keeps text + image tight without ghost empty paragraph and persists resized image width', () => {
+    const mdDefault = '第一行文字\n\n![示意图](../assets/demo.png)\n';
+    const ed1 = createHeadlessEditor(mdDefault, (raw) => `mdset://${raw.replace(/^\.\.\//, '')}`);
+    // 不应出现 <p>第一行文字</p><p></p><img ...> 幽灵空行
+    expect(ed1.getHTML()).not.toContain('<p></p>');
+    expect(serializeTipTapDocToMarkdown(ed1.state.doc)).toBe('第一行文字\n\n![示意图](../assets/demo.png)\n');
+    ed1.destroy();
+
+    const mdResized = '第一行文字\n\n<img src="../assets/demo.png" alt="示意图" width="360" />\n';
+    const ed2 = createHeadlessEditor(mdResized, (raw) => `mdset://${raw.replace(/^\.\.\//, '')}`);
+    expect(ed2.getHTML()).not.toContain('<p></p>');
+    expect(ed2.getHTML()).toContain('width="360"');
+    expect(serializeTipTapDocToMarkdown(ed2.state.doc)).toBe(
+      '第一行文字\n\n<img src="../assets/demo.png" alt="示意图" width="360" />\n'
+    );
+    ed2.destroy();
+  });
+
+  it('converts backticks automatically when inserting text inside empty backtick pair ``', () => {
+    const ed = new Editor({
+      extensions: buildMdSetExtensions({ enableNodeViews: false }),
+      content: '<p>``</p>',
+    });
+    // 空反引号对 `` 不应被误转义
+    expect(ed.getHTML()).toBe('<p>``</p>');
+
+    // 将光标放到 `` 中间 (`|`) 并插入内容
+    ed.commands.setTextSelection(2);
+    ed.view.dispatch(ed.state.tr.insertText('AAA', 2, 2));
+
+    expect(ed.getHTML()).toBe('<p><code>AAA</code></p>');
+    expect(serializeTipTapDocToMarkdown(ed.state.doc)).toBe('`AAA`\n');
+
+    // 继续输入应自然留在 code 区域内
+    const pos = ed.state.selection.from;
+    ed.view.dispatch(ed.state.tr.insertText('B', pos, pos));
+    expect(serializeTipTapDocToMarkdown(ed.state.doc)).toBe('`AAAB`\n');
+    ed.destroy();
+  });
+
+  it('preserves line breaks inside table cells across round-trip via <br>', () => {
+    const md = [
+      '| 节点类型 | 说明 |',
+      '| --- | --- |',
+      '| 文字节点<br>收 \\| 发 | 第一行<br>第二行 |',
+      '',
+    ].join('\n');
+
+    const editor = createHeadlessEditor(md);
+    const out1 = serializeTipTapDocToMarkdown(editor.state.doc);
+    editor.destroy();
+
+    expect(out1).toContain('文字节点<br>收 \\| 发');
+    expect(out1).toContain('第一行<br>第二行');
+
+    // 验证多段落 (<p>A</p><p>B</p>) 与 hardBreak (<p>A<br>B</p>) 在序列化时均输出 <br>
+    const ed2 = new Editor({
+      extensions: buildMdSetExtensions({ enableNodeViews: false }),
+      content: '<table><tr><th>标题</th></tr><tr><td><p>甲</p><p>乙</p></td></tr></table>',
+    });
+    const out2 = serializeTipTapDocToMarkdown(ed2.state.doc);
+    ed2.destroy();
+    expect(out2).toContain('| 甲<br>乙 |');
+  });
+
+  it('preserves block image links inside table cells when serializing WYSIWYG to Markdown', () => {
+    const md = [
+      '| 节点类型 | 图例 |',
+      '| --- | --- |',
+      '| 文字节点 | ![节点图例](../assets/8f3a1c2d_node.png) |',
+      '',
+    ].join('\n');
+
+    const editor = createHeadlessEditor(md, (raw) => `mdset://${raw.replace(/^\.\.\//, '')}`);
+    const out1 = serializeTipTapDocToMarkdown(editor.state.doc);
+    expect(out1).toContain('![节点图例](../assets/8f3a1c2d_node.png)');
+    expect(out1).not.toContain('mdset://');
+
+    // 模拟在表格单元格内通过 setImage 插入新图片（inline: false 块级叶子节点）
+    let cellPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell') {
+        cellPos = pos + 1;
+      }
+    });
+    expect(cellPos).toBeGreaterThan(0);
+    editor
+      .chain()
+      .setTextSelection(cellPos)
+      .setImage({
+        src: 'mdset://assets/deadbeef_shot.png',
+        alt: '粘贴截图',
+        mdSrc: '../assets/deadbeef_shot.png',
+      } as any)
+      .run();
+
+    const out2 = serializeTipTapDocToMarkdown(editor.state.doc);
+    editor.destroy();
+
+    expect(out2).toContain('![粘贴截图](../assets/deadbeef_shot.png)');
+    expect(out2).not.toContain('mdset://');
   });
 
   it('preserves <!-- mdset:toc:start/end --> anchors cleanly across WYSIWYG round-trip', () => {
