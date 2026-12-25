@@ -307,16 +307,6 @@ export function parseMarkdownToTipTapHtml(markdown: string, resolveAssetUrl?: As
     }
   });
 
-  // 4.1 剥离仅包裹单张图片的 <p><img ...></p>：MdImageNode 为块级节点，若保留外层 <p> 会被 ProseMirror 拆出幽灵空行 <p></p>
-  container.querySelectorAll('p').forEach((p) => {
-    const meaningfulChildren = Array.from(p.childNodes).filter(
-      (n) => !(n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length === 0)
-    );
-    if (meaningfulChildren.length === 1 && meaningfulChildren[0] instanceof HTMLElement && meaningfulChildren[0].tagName === 'IMG') {
-      p.replaceWith(meaningfulChildren[0]);
-    }
-  });
-
   // 5. 相对链接解码：防止 markdown-it 将中文路径编码为 %E6%9B%B4 后在编辑态残留
   container.querySelectorAll('a[href]').forEach((a) => {
     const rawHref = a.getAttribute('href') ?? '';
@@ -452,7 +442,10 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
               textParts.push(`$$${latex}$$`);
               return;
             }
-            const sub = serializerRef.current ? serializerRef.current.serialize(child) : child.textContent;
+            // T-01 修复：必须将 child 包裹为顶层 doc 节点再交给 prosemirror-markdown，
+            // 否则直接传入 paragraph 会绕过 renderInline，导致单元格内 code/bold/italic/link/strike/highlight 等行内标记全部丢失！
+            const wrappedDoc = cell.type.schema.topNodeType.create(null, child);
+            const sub = serializerRef.current ? serializerRef.current.serialize(wrappedDoc) : child.textContent;
             // GFM 表格单行约束：单元格内段落换行与 Shift+Enter 软/硬换行统一持久化为 <br>，避免重启后挤成一行
             const normalized = sub
               .trim()
@@ -479,6 +472,7 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
     tableCell() {},
     image(state, node) {
       // 严守双源隔离：永远优先序列化解码后的 mdSrc，绝不将 mdset:// 或 %E6%9B%B4 写入磁盘 .md
+      // T-02：MdImageNode 为 inline: true，由外层 paragraph 负责 closeBlock，此处不调用 closeBlock
       const rawSrc = decodeRelativeLinkHref((node.attrs.mdSrc || node.attrs.src || '').trim());
       const width = typeof node.attrs.width === 'number' && node.attrs.width > 0 ? node.attrs.width : null;
       if (width) {
@@ -491,7 +485,6 @@ export function serializeTipTapDocToMarkdown(doc: PMNode): string {
         const title = node.attrs.title ? ` "${String(node.attrs.title).replace(/"/g, '\\"')}"` : '';
         state.write(`![${alt}](${rawSrc}${title})`);
       }
-      state.closeBlock(node);
     },
     hardBreak(state, node, parent, index) {
       for (let i = index + 1; i < parent.childCount; i++) {

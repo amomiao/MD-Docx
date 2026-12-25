@@ -363,11 +363,11 @@ export function ResizableImageNodeView({ node, selected, editor, updateAttribute
 
   return (
     <NodeViewWrapper
-      as="div"
+      as="span"
       className={`mdset-resizable-image-wrap${selected ? ' selected' : ''}${dragWidth !== null ? ' resizing' : ''}`}
       data-drag-handle=""
     >
-      <div className="mdset-resizable-image-box" style={effectiveWidth ? { width: `${effectiveWidth}px` } : undefined}>
+      <span className="mdset-resizable-image-box" style={effectiveWidth ? { width: `${effectiveWidth}px` } : undefined}>
         <img
           ref={imgRef}
           src={src}
@@ -414,7 +414,7 @@ export function ResizableImageNodeView({ node, selected, editor, updateAttribute
             <RotateCcw size={11} /> {savedWidth}px
           </button>
         )}
-      </div>
+      </span>
     </NodeViewWrapper>
   );
 }

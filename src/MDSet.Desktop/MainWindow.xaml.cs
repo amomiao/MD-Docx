@@ -11,11 +11,13 @@ namespace MDSet.Desktop;
 public partial class MainWindow : Window {
     private readonly DesktopAppContext _context;
     private bool _webViewInitialized;
+    private WindowState _lastRestoredState = WindowState.Normal;
 
     public MainWindow(DesktopAppContext context) {
         _context = context;
         InitializeComponent();
         Closing += OnMainWindowClosing;
+        StateChanged += OnMainWindowStateChanged;
     }
 
     /// <summary> 使用共享 CoreWebView2Environment 初始化主窗口前端 </summary>
@@ -33,20 +35,26 @@ public partial class MainWindow : Window {
         _webViewInitialized = true;
     }
 
-    /// <summary> 从托盘或最小化态唤起并置前主窗口 </summary>
+    /// <summary> 从托盘或最小化态唤起并置前主窗口（保持原有 Normal/Maximized 状态，不再强制还原） </summary>
     public void ShowAndActivate() {
         if (!IsVisible) {
             Show();
         }
 
         if (WindowState == WindowState.Minimized) {
-            WindowState = WindowState.Normal;
+            WindowState = _lastRestoredState;
         }
 
         Activate();
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         GlobalHotKeyAgent.BringWindowToForeground(hwnd);
         MainWebView.Focus();
+    }
+
+    private void OnMainWindowStateChanged(object? sender, EventArgs e) {
+        if (WindowState != WindowState.Minimized) {
+            _lastRestoredState = WindowState;
+        }
     }
 
     /// <summary> 动态同步原生 Windows 标题栏文字（如 "架构手册 — MDSet Studio"） </summary>

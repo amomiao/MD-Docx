@@ -23,6 +23,9 @@ public sealed class GlobalHotKeyAgent : IDisposable {
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
@@ -49,14 +52,17 @@ public sealed class GlobalHotKeyAgent : IDisposable {
         }
     }
 
-    /// <summary> 强力将窗口置前并恢复最小化状态 </summary>
+    /// <summary> 强力将窗口置前；仅在窗口确实处于最小化图标态时才调用 SW_RESTORE，避免将已最大化窗口向下还原 </summary>
     public static void BringWindowToForeground(IntPtr hwnd) {
         if (hwnd == IntPtr.Zero) {
             return;
         }
 
-        const int swRestore = 9;
-        _ = ShowWindow(hwnd, swRestore);
+        if (IsIconic(hwnd)) {
+            const int swRestore = 9;
+            _ = ShowWindow(hwnd, swRestore);
+        }
+
         _ = SetForegroundWindow(hwnd);
     }
 

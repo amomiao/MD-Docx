@@ -444,12 +444,24 @@ export const SafeCodeMark = Code.extend({
 
   addProseMirrorPlugins() {
     const markType = this.type;
+    const hasConflict = (doc: any, from: number, to: number) =>
+      getMarksBetween(from, to, doc).some((item) => {
+        if (item.mark.type === markType) {
+          return item.to > from && item.from < to;
+        }
+        const excluded = (item.mark.type as unknown as { excluded?: unknown[] }).excluded ?? [];
+        return excluded.includes(markType) && item.to > from + 1;
+      });
+
     return [
       ...(this.parent?.() ?? []),
-      // 监听在已声明的空反引号 pair 中间（`|`）插入内容后，立即自动转换为行内代码并保持 code 态继续输入
+      // T-04：
+      // 1) 当 code mark 文本被删空（长度归零）时，主动移除 storedMarks 中的 code，避免在列表/段落后续输入仍留在行内代码内；
+      // 2) 监听在空反引号对中间（`|`）插入内容，自动转为行内代码并保持 code 态继续输入；
+      // 3) 监听在已有 `内容`` 左侧补写开启反引号（`(后写)1`），向前判定补正为行内代码（绝不误伤 ``` 围栏）。
       new Plugin({
         key: SAFE_CODE_MIDDLE_PLUGIN_KEY,
-        appendTransaction(transactions, _oldState, newState) {
+        appendTransaction(transactions, oldState, newState) {
           if (!transactions.some((tr) => tr.docChanged)) return null;
           const { selection } = newState;
           if (!selection.empty) return null;
@@ -457,34 +469,64 @@ export const SafeCodeMark = Code.extend({
           const { $from } = selection;
           if (!$from.parent.isTextblock || $from.parent.type.spec.code) return null;
 
+          // 分支 0（删空退出 code 态）：文档缩短（发生删除），且光标前已无 code 标记字符，但新状态仍携带 code storedMark/mark
+          if (newState.doc.content.size < oldState.doc.content.size) {
+            const leftHasCode = Boolean($from.nodeBefore?.marks.some((m) => m.type === markType));
+            const rightHasCode = Boolean($from.nodeAfter?.marks.some((m) => m.type === markType));
+            const newHasStoredCode = Boolean(
+              (newState.storedMarks ?? $from.marks()).some((m) => m.type === markType)
+            );
+            if (!leftHasCode && !rightHasCode && newHasStoredCode) {
+              const tr = newState.tr;
+              tr.removeStoredMark(markType);
+              return tr;
+            }
+          }
+
           const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\uFFFC', '\uFFFC');
           const textAfter = $from.parent.textBetween($from.parentOffset, $from.parent.content.size, '\uFFFC', '\uFFFC');
-          if (!/^`(?!`)/.test(textAfter)) return null;
 
-          const match = /(?<!`)`([^`\n]+)$/.exec(textBefore);
-          if (!match) return null;
-
-          const capture = match[1];
-          const openPos = $from.pos - match[0].length;
-          const closePos = $from.pos;
-
-          const conflictingMarks = getMarksBetween(openPos, closePos + 1, newState.doc).filter((item) => {
-            if (item.mark.type === markType) {
-              return item.to > openPos && item.from < closePos + 1;
+          // 分支 1：空反引号对中间 (`|`) 插入内容 -> textBefore 以 `xxx 结尾且 textAfter 以单个 ` 开头
+          if (/^`(?!`)/.test(textAfter)) {
+            const match = /(?<!`)`([^`\n]+)$/.exec(textBefore);
+            if (match) {
+              const capture = match[1];
+              const openPos = $from.pos - match[0].length;
+              const closePos = $from.pos;
+              if (!hasConflict(newState.doc, openPos, closePos + 1)) {
+                const tr = newState.tr;
+                tr.delete(closePos, closePos + 1);
+                tr.delete(openPos, openPos + 1);
+                const codeEnd = openPos + capture.length;
+                tr.addMark(openPos, codeEnd, markType.create());
+                tr.setSelection(TextSelection.create(tr.doc, codeEnd));
+                tr.addStoredMark(markType.create());
+                return tr;
+              }
             }
-            const excluded = (item.mark.type as unknown as { excluded?: unknown[] }).excluded ?? [];
-            return excluded.includes(markType) && item.to > openPos + 1;
-          });
-          if (conflictingMarks.length > 0) return null;
+          }
 
-          const tr = newState.tr;
-          tr.delete(closePos, closePos + 1);
-          tr.delete(openPos, openPos + 1);
-          const codeEnd = openPos + capture.length;
-          tr.addMark(openPos, codeEnd, markType.create());
-          tr.setSelection(TextSelection.create(tr.doc, codeEnd));
-          tr.addStoredMark(markType.create());
-          return tr;
+          // 分支 2（向前判定补正）：在已有 `1`` 左侧输入单个开启反引号 -> textBefore 以单个 ` 结尾且 textAfter 匹配 ^([^`\n]+)`(?!`)
+          if (/(?<!`)`$/.test(textBefore)) {
+            const afterMatch = /^([^`\n]+)`(?!`)/.exec(textAfter);
+            if (afterMatch) {
+              const capture = afterMatch[1];
+              const openPos = $from.pos - 1;
+              const closePos = $from.pos + capture.length;
+              if (!hasConflict(newState.doc, openPos, closePos + 1)) {
+                const tr = newState.tr;
+                tr.delete(closePos, closePos + 1);
+                tr.delete(openPos, openPos + 1);
+                const codeEnd = openPos + capture.length;
+                tr.addMark(openPos, codeEnd, markType.create());
+                tr.setSelection(TextSelection.create(tr.doc, codeEnd));
+                tr.removeStoredMark(markType);
+                return tr;
+              }
+            }
+          }
+
+          return null;
         },
       }),
     ];
@@ -519,7 +561,7 @@ export function buildMdSetExtensions(options?: {
       autolink: false,
     }),
     createMdImageNode(enableNodeViews).configure({
-      inline: false,
+      inline: true,
       allowBase64: true,
     }),
     CalloutNode,

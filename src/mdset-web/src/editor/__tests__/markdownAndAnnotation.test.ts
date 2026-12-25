@@ -1,6 +1,7 @@
 import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
-import type { CommentThread } from '../../types/workspace';
+import { upsertQuickNoteStash } from '../../pages/QuickNoteApp';
+import type { CommentThread, QuickNoteStashItem } from '../../types/workspace';
 import {
   extractAnchorFromSelection,
   flattenProseMirrorDoc,
@@ -431,17 +432,17 @@ describe('MDSet Markdown Bidirectional Round-Trip Gate', () => {
     expect(out1).toContain('![节点图例](../assets/8f3a1c2d_node.png)');
     expect(out1).not.toContain('mdset://');
 
-    // 模拟在表格单元格内通过 setImage 插入新图片（inline: false 块级叶子节点）
-    let cellPos = -1;
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === 'tableCell') {
-        cellPos = pos + 1;
+    // 模拟在表格单元格内段落中通过 setImage 插入新图片（T-02：inline: true，无 ProseMirror TextSelection 告警）
+    let cellParagraphPos = -1;
+    editor.state.doc.descendants((node, pos, parent) => {
+      if (parent?.type.name === 'tableCell' && node.isTextblock) {
+        cellParagraphPos = pos + 1;
       }
     });
-    expect(cellPos).toBeGreaterThan(0);
+    expect(cellParagraphPos).toBeGreaterThan(0);
     editor
       .chain()
-      .setTextSelection(cellPos)
+      .setTextSelection(cellParagraphPos)
       .setImage({
         src: 'mdset://assets/deadbeef_shot.png',
         alt: '粘贴截图',
@@ -454,6 +455,108 @@ describe('MDSet Markdown Bidirectional Round-Trip Gate', () => {
 
     expect(out2).toContain('![粘贴截图](../assets/deadbeef_shot.png)');
     expect(out2).not.toContain('mdset://');
+  });
+
+  it('T-01: preserves inline marks and backticked TOC comments in table cells across 2-pass round-trip', () => {
+    const md = [
+      '| 标记类型 | 内容 |',
+      '| --- | --- |',
+      '| 综合 | **加粗** *斜体* ~~删除~~ ==高亮== `行内代码` [链接](./a.md) |',
+      '| TOC锚点 | `<!-- mdset:toc:start -->` 与 `<!-- mdset:toc:end -->` |',
+      '',
+    ].join('\n');
+
+    // Pass 1
+    const ed1 = createHeadlessEditor(md);
+    const pass1 = serializeTipTapDocToMarkdown(ed1.state.doc);
+    ed1.destroy();
+
+    // Pass 2（验证两轮往返幂等，不会丢失反引号导致注释被删）
+    const ed2 = createHeadlessEditor(pass1);
+    const pass2 = serializeTipTapDocToMarkdown(ed2.state.doc);
+    ed2.destroy();
+
+    expect(pass1).toBe(pass2);
+    expect(pass2).toContain('**加粗**');
+    expect(pass2).toContain('*斜体*');
+    expect(pass2).toContain('~~删除~~');
+    expect(pass2).toContain('==高亮==');
+    expect(pass2).toContain('`行内代码`');
+    expect(pass2).toContain('[链接](./a.md)');
+    expect(pass2).toContain('`<!-- mdset:toc:start -->`');
+    expect(pass2).toContain('`<!-- mdset:toc:end -->`');
+  });
+
+  it('T-04: exits code mark when emptied in indented list and supports forward backtick lookahead without breaking fences', () => {
+    // 1. 列表缩进内 `1. `abc`` 删光 abc 后继续输入应退出 code 态
+    const ed1 = createHeadlessEditor('1. `abc`\n');
+    let textStart = -1;
+    let textEnd = -1;
+    ed1.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === 'abc') {
+        textStart = pos;
+        textEnd = pos + node.text.length;
+      }
+    });
+    expect(textStart).toBeGreaterThan(0);
+    // 逐字或整段删除 abc
+    ed1.view.dispatch(ed1.state.tr.delete(textStart, textEnd));
+    const afterDelPos = ed1.state.selection.from;
+    ed1.view.dispatch(ed1.state.tr.insertText('普通正文', afterDelPos, afterDelPos));
+    expect(ed1.getHTML()).not.toContain('<code>');
+    expect(serializeTipTapDocToMarkdown(ed1.state.doc)).toBe('1. 普通正文\n');
+    ed1.destroy();
+
+    // 2. 向前判定补正：在已有 `1`` 左侧输入开启反引号 ` -> 自动补正为 `1`
+    const ed2 = new Editor({
+      extensions: buildMdSetExtensions({ enableNodeViews: false }),
+      content: '<p>1`</p>',
+    });
+    ed2.commands.setTextSelection(1);
+    ed2.view.dispatch(ed2.state.tr.insertText('`', 1, 1));
+    expect(ed2.getHTML()).toBe('<p><code>1</code></p>');
+    expect(serializeTipTapDocToMarkdown(ed2.state.doc)).toBe('`1`\n');
+    ed2.destroy();
+
+    // 3. 连续输入 ``` 围栏前缀不被误伤为行内代码
+    const ed3 = new Editor({
+      extensions: buildMdSetExtensions({ enableNodeViews: false }),
+      content: '<p></p>',
+    });
+    ed3.view.dispatch(ed3.state.tr.insertText('```', 1, 1));
+    expect(ed3.getHTML()).not.toContain('<code>');
+    ed3.destroy();
+  });
+
+  it('T-03: deduplicates QuickNote stash on reload-edit, identical hash, and matching header title', () => {
+    const initial: QuickNoteStashItem[] = [
+      { id: 'qn-1', title: '架构思路', markdown: '# 架构思路\n\n第一版', updatedAt: '10:00' },
+      { id: 'qn-2', title: '待办清单', markdown: '待办清单\n- A', updatedAt: '09:50' },
+    ];
+
+    // 1. 从暂存列表读出并修改后再次暂存 -> 原地覆写，总数不变
+    const r1 = upsertQuickNoteStash(initial, '# 架构思路\n\n第二版更新', 'qn-1', '10:05');
+    expect(r1.action).toBe('updated');
+    expect(r1.nextItems).toHaveLength(2);
+    expect(r1.nextItems[0].id).toBe('qn-1');
+    expect(r1.nextItems[0].markdown).toContain('第二版更新');
+
+    // 2. 完全相同文本重复暂存（未携带 activeStashId） -> 哈希去重，不新增
+    const r2 = upsertQuickNoteStash(r1.nextItems, '# 架构思路\n\n第二版更新', null, '10:06');
+    expect(r2.action).toBe('deduped');
+    expect(r2.nextItems).toHaveLength(2);
+
+    // 3. 相同首行标题但内容变更 -> 按标题覆写，不产生重复条目
+    const r3 = upsertQuickNoteStash(r2.nextItems, '# 架构思路\n\n第三版', null, '10:07');
+    expect(r3.action).toBe('merged-title');
+    expect(r3.nextItems).toHaveLength(2);
+    expect(r3.nextItems[0].markdown).toContain('第三版');
+
+    // 4. 新建不同标题内容 -> 正常新增
+    const r4 = upsertQuickNoteStash(r3.nextItems, '# 全新灵感\n\n内容', null, '10:08');
+    expect(r4.action).toBe('created');
+    expect(r4.nextItems).toHaveLength(3);
+    expect(r4.nextItems[0].title).toBe('全新灵感');
   });
 
   it('preserves <!-- mdset:toc:start/end --> anchors cleanly across WYSIWYG round-trip', () => {

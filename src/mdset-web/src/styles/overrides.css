@@ -795,11 +795,13 @@ body {
   display: block;
 }
 
-/* Resizable Image NodeView */
+/* Resizable Image NodeView (inline-compatible for paragraphs & table cells) */
 .mdset-resizable-image-wrap {
-  display: block;
-  margin: 4px 0 8px;
+  display: inline-block;
+  max-width: 100%;
+  margin: 4px 0;
   line-height: 0;
+  vertical-align: middle;
 }
 .mdset-resizable-image-box {
   position: relative;
